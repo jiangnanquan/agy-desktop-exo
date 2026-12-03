@@ -743,6 +743,14 @@ function generateJs(uiLang = UI_LANG) {
             }
         }
 
+        match = normalized.match(/^You have hit your 5-hour limit, (?:so )?the weekly limit does not currently apply\\. Your 5-hour limit will refresh in (.+?)\\.?$/i);
+        if (match) {
+            const duration = getQuotaDurationTranslation(match[1]);
+            if (duration) {
+                return "您已达到 5 小时配额限制，因此当前不适用每周配额限制. 您的 5 小时配额将在 " + duration + "后刷新.";
+            }
+        }
+
         match = normalized.match(/^您已达到每周配额限制，将在 (.+?)后刷新。如果使用的是受支持的付费计划，您可以在此期间使用 AI 额度，或升级到更高等级的套餐。?$/);
         if (match) {
             const duration = getQuotaDurationTranslation(match[1]);
@@ -756,6 +764,14 @@ function generateJs(uiLang = UI_LANG) {
             const duration = getQuotaDurationTranslation(match[1]);
             if (duration) {
                 return "您已达到每周配额限制，因此当前不适用 5 小时配额限制。您的每周配额将在 " + duration + "后完全刷新";
+            }
+        }
+
+        match = normalized.match(/^您已达到 5 小时配额限制，因此当前不适用每周配额限制[.。]\\s*您的 5 小时配额将在 (.+?)后刷新[.。]?$/);
+        if (match) {
+            const duration = getQuotaDurationTranslation(match[1]);
+            if (duration) {
+                return "您已达到 5 小时配额限制，因此当前不适用每周配额限制. 您的 5 小时配额将在 " + duration + "后刷新.";
             }
         }
         return null;
@@ -911,7 +927,7 @@ function generateJs(uiLang = UI_LANG) {
         return true;
     }
 
-    function isContentBodyContainer(node) {
+    function isContentBodyContainer(node, ignoreListTag = false) {
         if (!node) return false;
         let curr = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
         for (let depth = 0; curr && depth < 6; depth++) {
@@ -925,7 +941,7 @@ function generateJs(uiLang = UI_LANG) {
                 return true;
             }
             const tag = curr.tagName ? curr.tagName.toUpperCase() : '';
-            if (tag === 'P' || tag === 'LI' || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
+            if (tag === 'P' || (!ignoreListTag && tag === 'LI') || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
                 return true;
             }
             curr = curr.parentElement;
@@ -5889,7 +5905,12 @@ function getDynamicProductUiTranslation(value, node = null) {
             }
         }
         if (!hasAdjacentTextNodes) return false;
-        if (isInBlockedZone(element) || isContentBodyContainer(element)) return false;
+        if (isInBlockedZone(element)) return false;
+        let exactMapOnly = false;
+        if (isContentBodyContainer(element)) {
+            if (isContentBodyContainer(element, true)) return false;
+            exactMapOnly = true;
+        }
 
         const boundedText = getBoundedTextContent(element, 16, 240);
         if (boundedText !== null && getCompactCountLabelTranslation(boundedText)) return false;
@@ -5898,7 +5919,15 @@ function getDynamicProductUiTranslation(value, node = null) {
         const translateRun = () => {
             if (textRun.length < 2) return false;
             const original = textRun.map(textNode => textNode.nodeValue || '').join('');
-            const translated = getCombinedStatusTranslation(original, element);
+            let translated = null;
+            if (exactMapOnly) {
+                const normalized = norm(original);
+                if (normalized && !/^[a-zA-Z]+$/.test(normalized) && map.has(normalized)) {
+                    translated = map.get(normalized);
+                }
+            } else {
+                translated = getCombinedStatusTranslation(original, element);
+            }
             if (!translated || translated === original) return false;
             if (applyCombinedTextRunPreservingAnchors(textRun, translated)) return true;
             replaceTextNode(textRun[0], translated);
@@ -6011,6 +6040,18 @@ function getDynamicProductUiTranslation(value, node = null) {
             const parentText = node && node.parentElement ? (getBoundedTextContent(node.parentElement, 16, 500) || '') : '';
             if (/(?:third party developer tools|第三方开发者工具)/i.test(parentText)) {
                 return "Google 将根据 ";
+            }
+        }
+        if (/^Allow Google to collect and use your Interactions data, subject to the$/i.test(currentText)) {
+            const parentText = node && node.parentElement ? (getBoundedTextContent(node.parentElement, 16, 500) || '') : '';
+            if (/(?:Terms of Service|服务条款)/i.test(parentText)) {
+                return "允许 Google 收集并使用您的交互数据，但须遵守 ";
+            }
+        }
+        if (/^\\.\\s*You can control this from your settings at any point[.。]?$/i.test(currentText)) {
+            const parentText = node && node.parentElement ? (getBoundedTextContent(node.parentElement, 16, 500) || '') : '';
+            if (/(?:Privacy Policy|隐私政策)/i.test(parentText)) {
+                return ". 您可以随时在设置中对此进行控制.";
             }
         }
 
