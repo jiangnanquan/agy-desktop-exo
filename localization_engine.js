@@ -927,7 +927,7 @@ function generateJs(uiLang = UI_LANG) {
         return true;
     }
 
-    function isContentBodyContainer(node, ignoreListTag = false) {
+    function isContentBodyContainer(node, ignoreUiBlockTag = false) {
         if (!node) return false;
         let curr = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
         for (let depth = 0; curr && depth < 6; depth++) {
@@ -941,7 +941,7 @@ function generateJs(uiLang = UI_LANG) {
                 return true;
             }
             const tag = curr.tagName ? curr.tagName.toUpperCase() : '';
-            if (tag === 'P' || (!ignoreListTag && tag === 'LI') || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
+            if ((!ignoreUiBlockTag && (tag === 'P' || tag === 'LI')) || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
                 return true;
             }
             curr = curr.parentElement;
@@ -2170,9 +2170,11 @@ function generateJs(uiLang = UI_LANG) {
             display: "Google 云端硬盘",
             descriptions: [
                 "Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, wants sharing and permissions checked or changed, or wants Drive activity watched. Don't use for editing the contents of a Doc, Sheet, or Slides deck.",
+                "Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, or wants sharing and permissions checked or changed. Don't use for editing the contents of a Doc, Sheet, or Slides deck.",
                 "Search, upload, download, and share files.",
                 "Find and organize your Google Drive. Search across your files, tidy up folders, share them with the right people, and download or export them as PDF, CSV, or Markdown.",
                 "浏览、搜索并管理 Google 云端硬盘文件和文件夹. 当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论、检查或更改共享权限，或监控云端硬盘动态时使用. 请勿用于编辑文档、表格或幻灯片的内容.",
+                "浏览、搜索并管理 Google 云端硬盘文件和文件夹. 当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论，或检查或更改共享权限时使用. 请勿用于编辑文档、表格或幻灯片的内容.",
                 "浏览、搜索并管理 Google 云端硬盘文件和文件夹。当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论、检查或更改共享权限，或监控云端硬盘动态时使用。请勿用于编辑文档、表格或幻灯片的内容",
                 "搜索、上传、下载和共享文件.",
                 "查找并整理您的 Google Drive。跨文件进行搜索、整理文件夹、与合适的人共享，并将其下载或导出为 PDF、CSV 或 Markdown",
@@ -2260,6 +2262,7 @@ function generateJs(uiLang = UI_LANG) {
             descriptions: [
                 "ONLY for the native-swarm worker whose brief says it is the narrator. It watches the board and keeps the facts behind the user's Overview (view.json) current. Coordinators and other workers: do not load this.",
                 "ONLY for the native-swarm worker whose brief says it is the narrator.",
+                "仅限任务简报中指定为旁白员的原生蜂群工作节点使用. 它会持续关注消息板，并保持用户概览(view.json)背后的事实信息处于最新状态. 协调者及其他工作节点: 请勿加载此技能.",
                 "仅限任务简报中指定为叙事者的原生蜂群工作节点使用. 它会持续关注消息板，并保持用户概览视图(view.json)背后的事实信息处于最新状态. 协调者及其他工作节点: 请勿加载此技能.",
                 "仅限任务简报中指定为叙事者的原生蜂群工作节点使用."
             ]
@@ -3313,6 +3316,121 @@ function getDynamicProductUiTranslation(value, node = null) {
 
         match = normalized.match(/^(\\d+(?:\\.\\d+)?%)\\s+left$/i);
         if (match) return match[1] + " 剩余";
+
+        const lowerNorm = normalized.toLowerCase();
+
+        if (lowerNorm.endsWith(' used')) {
+            match = normalized.match(/^(\\d+(?:\\.\\d+)?)%\\s+used$/i);
+            if (match) return match[1] + "% 已使用";
+        }
+
+        if (lowerNorm.endsWith(' tokens') && lowerNorm.includes(' of ')) {
+            match = normalized.match(/^([0-9.,]+[KMB]?)\\s+of\\s+([0-9.,]+[KMB]?)\\s+tokens$/i);
+            if (match) return match[1] + " / " + match[2] + " tokens";
+        }
+
+        if (normalized === 'Free') {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="context-usage-panel"]')) {
+                return "空闲";
+            }
+        }
+
+        if (lowerNorm.includes('this computer') && normalized.includes('·')) {
+            match = normalized.match(/^(.+?)\\s*·\\s*This computer(?:\\s*·\\s*(Same conversation|New conversation))?$/i);
+            if (match) {
+                return match[1] + " · 此计算机" + (match[2] ? (" · " + (/^same/i.test(match[2]) ? "同一会话" : "新会话")) : "");
+            }
+        }
+
+        if (lowerNorm.startsWith('required to ')) {
+            match = normalized.match(/^Required\\s+to\\s+(create|save|continue):\\s*(.+)$/i);
+            if (match) {
+                const actionMap = { create: "创建", save: "保存", "continue": "继续" };
+                const itemMap = {
+                    title: "标题",
+                    "unique title": "唯一标题",
+                    name: "名称",
+                    "unique name": "唯一名称",
+                    instructions: "指令",
+                    "available run location": "可用运行位置",
+                    project: "项目",
+                    "account connection": "账号连接",
+                    trigger: "触发器",
+                    schedule: "计划",
+                    command: "命令"
+                };
+                const actionZh = actionMap[match[1].toLowerCase()] || match[1];
+                const mapped = match[2].split(',').map(part => {
+                    const key = part.trim().toLowerCase();
+                    return itemMap[key] || part.trim();
+                });
+                return actionZh + "必填项: " + mapped.join("、");
+            }
+        }
+
+        if (lowerNorm.startsWith('connect your account to browse ')) {
+            match = normalized.match(/^Connect\\s+your\\s+account\\s+to\\s+browse\\s+(.+?)(\\.?)$/i);
+            if (match) return "连接您的账号以浏览 " + match[1] + (match[2] || "");
+        }
+
+        if (lowerNorm.startsWith('replace environment variable:') || lowerNorm.startsWith('replace secret:') || lowerNorm.startsWith('add environment variable:') || lowerNorm.startsWith('add network secret:')) {
+            match = normalized.match(/^Replace environment variable:\\s*(.+)$/i);
+            if (match) return "替换环境变量: " + match[1];
+            match = normalized.match(/^Replace secret:\\s*(.+)$/i);
+            if (match) return "替换密钥: " + match[1];
+            match = normalized.match(/^Add environment variable:\\s*(.+)$/i);
+            if (match) return "添加环境变量: " + match[1];
+            match = normalized.match(/^Add network secret:\\s*(.+)$/i);
+            if (match) return "添加网络密钥: " + match[1];
+        }
+
+        if (lowerNorm.startsWith('environment variable "') && lowerNorm.includes('is reserved by the system')) {
+            match = normalized.match(/^Environment variable "(.+?)" is reserved by the system and cannot be used\\. Choose a different (key|name)\\.$/i);
+            if (match) {
+                return '环境变量 "' + match[1] + '" 为系统保留名称，无法使用. 请更换其他' + (/^key$/i.test(match[2]) ? '键名' : '名称') + '.';
+            }
+        }
+
+        if (lowerNorm.endsWith(' day') || lowerNorm.endsWith(' days')) {
+            match = normalized.match(/^(\\d+)\\s+days?$/i);
+            if (match && (!node || !isContentBodyContainer(node))) {
+                return match[1] + " 天";
+            }
+        }
+
+        if (lowerNorm === 'are you sure you want to delete' || lowerNorm.includes('cannot be recovered')) {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="delete-credential-modal"]')) {
+                if (lowerNorm === 'are you sure you want to delete') {
+                    return "您确定要删除 ";
+                }
+                match = normalized.match(/^(\\?\\s*)?Deleted\\s+(environment variables|secrets)\\s+cannot\\s+be\\s+recovered\\.$/i);
+                if (match) {
+                    const target = /^environment/i.test(match[2]) ? "环境变量" : "密钥";
+                    return (match[1] ? " 吗? " : "") + "已删除的" + target + "无法恢复.";
+                }
+            }
+        }
+
+        if (lowerNorm.endsWith('· trial') && !lowerNorm.startsWith('your plan:') && !normalized.startsWith('您的计划:')) {
+            match = normalized.match(/^(.+?)\\s*·\\s*Trial$/i);
+            if (match) return match[1] + " · 试用版";
+        }
+
+        if (lowerNorm.startsWith('your plan:') || normalized.startsWith('您的计划:')) {
+            match = normalized.match(/^(?:Your plan|您的计划):\\s*(.+)$/i);
+            if (match) {
+                return "您的计划: " + match[1].replace(/\\s*·\\s*Trial$/i, " · 试用版");
+            }
+        }
+
+        if (lowerNorm === 'to use gemini models at api pricing for chats on this computer.') {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="api-keys-section"]')) {
+                return "以按 API 价格在此计算机上的聊天中使用 Gemini 模型.";
+            }
+        }
 
         match = normalized.match(/^(.+?)\\s+(?:5-Hour|Five Hour|5h)\\s+Limit(:?)$/i);
         if (match) {
@@ -7647,7 +7765,18 @@ function getDynamicProductUiTranslation(value, node = null) {
         "Move Conversation Up": "向上移动会话",
         "Move Conversation Down": "向下移动会话",
         "Background Commands": "后台命令",
-        "Background Tasks": "后台任务"
+        "Background Tasks": "后台任务",
+        "Sort By": "排序方式",
+        "Last Updated": "最近更新",
+        "Last Prompt": "上次提示词",
+        "Manual Order": "手动排序",
+        "Custom Order": "自定义顺序",
+        "Pin Entire Project": "置顶整个项目",
+        "Pin Entire Workspace": "置顶整个工作区",
+        "Unpin Project": "取消置顶项目",
+        "Unpin Workspace": "取消置顶工作区",
+        "Pin Project": "置顶项目",
+        "Pin Workspace": "置顶工作区"
     };
 
     function translateContextMenuLabel(label, id) {
@@ -12851,7 +12980,18 @@ ${translationJs}
         "Move Conversation Up": "向上移动会话",
         "Move Conversation Down": "向下移动会话",
         "Background Commands": "后台命令",
-        "Background Tasks": "后台任务"
+        "Background Tasks": "后台任务",
+        "Sort By": "排序方式",
+        "Last Updated": "最近更新",
+        "Last Prompt": "上次提示词",
+        "Manual Order": "手动排序",
+        "Custom Order": "自定义顺序",
+        "Pin Entire Project": "置顶整个项目",
+        "Pin Entire Workspace": "置顶整个工作区",
+        "Unpin Project": "取消置顶项目",
+        "Unpin Workspace": "取消置顶工作区",
+        "Pin Project": "置顶项目",
+        "Pin Workspace": "置顶工作区"
     };
     function translateIpcContextMenuItems(menuItems) {
         if (!Array.isArray(menuItems)) return menuItems;
