@@ -1,0 +1,7 @@
+{
+  "name": "desktop-files",
+  "displayName": "Workspace Files",
+  "description": "Lightweight Otty-style workspace file tree side panel for Antigravity Desktop with bilingual zh/en UI, recursive search, hidden-file toggle, inline create/rename, trash, path copy, drag @-mention, and native tab opening.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg"
+}

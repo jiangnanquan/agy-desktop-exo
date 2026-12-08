@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Files</title>
+  <script src="/preload.js"></script>
+  <!--__INLINE_STYLES__-->
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 顶部工作区切换条 + 语言开关 -->
+    <header class="ws-bar">
+      <div class="ws-picker-wrap">
+        <button id="ws-picker-btn" class="ws-picker-btn" type="button" title="">
+          <svg class="ico ico-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1.75 4.25A1.5 1.5 0 0 1 3.25 2.75h2.6c.42 0 .82.2 1.07.54l.56.72c.25.33.65.53 1.07.53h4.2a1.5 1.5 0 0 1 1.5 1.5v5.7a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5Z"/>
+          </svg>
+          <span id="ws-name" class="ws-name">...</span>
+          <svg class="ico ico-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 6.25 8 9.75l3.5-3.5"/>
+          </svg>
+        </button>
+        <div id="ws-dropdown" class="dropdown-panel" hidden>
+          <div id="ws-list" class="ws-list"></div>
+          <div class="ws-custom-row">
+            <input id="ws-custom-input" type="text" class="ws-custom-input" autocomplete="off" spellcheck="false" />
+            <button id="ws-custom-go" type="button" class="ws-custom-go">Go</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ws-bar-right">
+        <button id="btn-reset-root" class="icon-btn icon-btn-xs" type="button" hidden>
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 8 8 2.75 13.5 8"/>
+            <path d="M4.25 7.25v5.5a.75.75 0 0 0 .75.75h6a.75.75 0 0 0 .75-.75v-5.5"/>
+          </svg>
+        </button>
+        <button id="btn-lang" class="lang-pill" type="button" title="">中 / EN</button>
+      </div>
+    </header>
+
+    <!-- Otty 风格搜索栏与紧凑操作按钮 -->
+    <div class="toolbar">
+      <div class="search-box">
+        <svg class="ico search-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="7.25" cy="7.25" r="4.75"/>
+          <path d="m10.8 10.8 3 3"/>
+        </svg>
+        <input id="search-input" class="search-input" type="text" autocomplete="off" spellcheck="false" />
+        <button id="search-clear" class="search-clear" type="button" hidden aria-label="Clear">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="toolbar-actions">
+        <button id="btn-up" class="icon-btn" type="button">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 12.75V3.5"/>
+            <path d="M4.25 7.25 8 3.5l3.75 3.75"/>
+          </svg>
+        </button>
+        <button id="btn-collapse" class="icon-btn" type="button">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 8h7.5"/>
+            <path d="M7.5 5 10.5 8 7.5 11"/>
+            <path d="M13 3.5v9"/>
+          </svg>
+        </button>
+        <button id="btn-hidden" class="icon-btn" type="button" aria-pressed="false">
+          <svg id="ico-eye-off" class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.25 2.25 13.75 13.75"/>
+            <path d="M6.4 6.45a2.1 2.1 0 0 0 2.95 2.95"/>
+            <path d="M9.8 11.45A6.9 6.9 0 0 1 8 11.75c-3.15 0-5.45-2.15-6.25-3.75a7.6 7.6 0 0 1 2.3-2.65"/>
+            <path d="M6.35 4.35A6.7 6.7 0 0 1 8 4.25c3.15 0 5.45 2.15 6.25 3.75a7.4 7.4 0 0 1-1.55 2.05"/>
+          </svg>
+          <svg id="ico-eye-on" class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M1.75 8C2.55 6.4 4.85 4.25 8 4.25S13.45 6.4 14.25 8C13.45 9.6 11.15 11.75 8 11.75S2.55 9.6 1.75 8Z"/>
+            <circle cx="8" cy="8" r="2.1"/>
+          </svg>
+        </button>
+        <button id="btn-refresh" class="icon-btn" type="button">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.25 8a5.25 5.25 0 1 1-1.3-3.45"/>
+            <path d="M13.25 2.75v2.5h-2.5"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 聚焦子目录提示条（仅钻取时显示） -->
+    <div id="focus-banner" class="focus-banner" hidden>
+      <span id="focus-path" class="focus-path"></span>
+      <button id="focus-exit" class="focus-exit" type="button"></button>
+    </div>
+
+    <!-- 文件树 / 搜索结果主体 -->
+    <main id="tree-viewport" class="tree-viewport" tabindex="0" role="tree" aria-label="Workspace files">
+      <div id="tree-root" class="tree-list"></div>
+    </main>
+
+    <!-- 底部轻量状态条 -->
+    <footer class="status-bar">
+      <span id="status-left" class="status-text"></span>
+      <span id="status-right" class="status-text"></span>
+    </footer>
+  </div>
+
+  <!-- 右键上下文菜单 -->
+  <div id="context-menu" class="context-menu" role="menu" hidden></div>
+
+  <!-- 移到废纸篓二次确认弹窗 -->
+  <div id="confirm-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div id="confirm-title" class="modal-title"></div>
+      <div id="confirm-desc" class="modal-desc"></div>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button"></button>
+        <button id="confirm-ok" class="btn btn-danger" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 反馈 -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!--__INLINE_SCRIPT__-->
+</body>
+</html>

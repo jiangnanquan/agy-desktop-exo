@@ -452,6 +452,47 @@ try {
     fi
 }
 
+remove_workspace_files_link() {
+    local files_link="$GEMINI_BASE_DIR/config/plugins/desktop-files"
+    local repo_files="$SCRIPT_DIR/plugins/desktop-files"
+    if [ -L "$files_link" ]; then
+        local link_target=""
+        link_target="$(node -e '
+const fs = require("fs");
+const path = require("path");
+const linkPath = process.argv[1];
+try {
+    process.stdout.write(fs.realpathSync(linkPath));
+} catch (_) {
+    try {
+        const raw = fs.readlinkSync(linkPath);
+        process.stdout.write(path.resolve(path.dirname(linkPath), raw));
+    } catch (_) {}
+}
+' "$files_link")"
+        local repo_files_real="$repo_files"
+        if [ -d "$repo_files" ]; then
+            repo_files_real="$(cd "$repo_files" && pwd -P)"
+        fi
+        if [ "$link_target" = "$repo_files_real" ] || [[ "$link_target" == "$SCRIPT_DIR/"* ]]; then
+            rm -f "$files_link"
+            msg "[移除] 已移除指向本仓库的 Workspace Files 插件软链: $files_link" \
+                "[Remove] Removed Workspace Files plugin symlink: $files_link"
+            local agy_bin=""
+            agy_bin="$(command -v agy 2>/dev/null || true)"
+            if [ -z "$agy_bin" ] && [ -x "$TARGET_HOME/.local/bin/agy" ]; then
+                agy_bin="$TARGET_HOME/.local/bin/agy"
+            fi
+            if [ -n "$agy_bin" ] && [ -x "$agy_bin" ]; then
+                run_as_target_user "$agy_bin" plugin disable desktop-files >/dev/null 2>&1 || true
+            fi
+        else
+            msg "[保留] $files_link 指向外部仓库 ($link_target)，未做删除。" \
+                "[Keep] $files_link points to an external path ($link_target); left untouched."
+        fi
+    fi
+}
+
 quit_live_app_for_context_only() {
     [ "$NO_KILL" = true ] && return 0
     if [ "$OS_NAME" = "Darwin" ]; then
@@ -533,6 +574,7 @@ else
     if [ "$WITH_CONTEXT" = true ]; then
         remove_context_pro_link
     fi
+    remove_workspace_files_link
 fi
 
 echo ""

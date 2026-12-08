@@ -30,14 +30,20 @@
 
 ### 3. 内置 `Context Pro` 上下文遥测与蜂群全景雷达（`plugins/desktop-context/`）
 基于 **零 CDP（免开调试端口）Electron 原生 IPC 轻桥接 + 原生 Sidecar 插件**，全本地零外联运行：
-- **顶栏实时遥测胶囊（Top-Bar Telemetry Pill）**：在桌面端顶栏直观常驻显示当前会话上下文水位与状态。
+- **顶栏实时遥测胶囊与文件快捷入口（Top-Bar Telemetry Pill）**：在桌面端顶栏直观常驻显示当前会话上下文水位与状态，并在「重置监视」右侧自动挂载内置 `文件`（`Workspace Files`）一键展开/收起入口。
 - **官方配额重置倒计时监视（Quota Reset Monitor）**：精准追踪各模型配额消耗比例与精确重置倒计时窗口。
 - **输入框圆环与 3 分钟缓存 TTL 三色保活预警**：围绕聊天输入框实时展示上下文圆环，并在 3 分钟 Prompt Cache 即将过期前通过绿/黄/红三色倒计时预警，帮您精准续杯避免高昂重算。
 - **Cache Bust 缓存崩塌账本**：自动抓拍并记录跨轮次缓存意外失效事件，精准定位导致 Cache Bust 的原因。
 - **DeepSeek Harness 风格逐轮工具 Token 检查器**：逐轮拆解对话步骤与各工具调用返回负载的真实 Token 增量，一眼揪出吞噬上下文的“大胃王”工具。
 - **`[Session] | [Swarm Radar]` 蜂群全景雷达**：一屏统览多子 Agent / Swarm 蜂群工兵实时状态、模型分配与可选自定义合规审计（面板右上角内置 **`中 / EN`** 一键实时切换按钮，支持通过 `~/.gemini/context-pro-config.json` 配置 `audit_rules`）。
 
-### 4. macOS 持久代码签名（`Antigravity Local Signer`）
+### 4. 内置 `Workspace Files` 极简文件树（`plugins/desktop-files/`）
+基于 **零外部依赖原生 Sidecar（`AUX_PANE`）**，无需重打 `app.asar`、零 CDP，每次运行 `./install.sh` 自动注册挂载：
+- **空白新对话即开即用**：4 级工作区自动感知（`onWorkspaceChange` 实时热切 → `getWorkspaceUris` → 会话元数据 → 最近项目下拉兜底），解决官方文件树在新开空白对话下不可用的痛点。
+- **Otty 风格中英双语交互**：实时递归搜索、隐藏文件显隐开关（持久化）、一键全部折叠、目录钻取聚焦与返回上级；**双击文件**调用官方 `toggleAuxPane` 在 AGY 原生标签页打开，**拖拽或行内 `@` 按钮**直接输出 `@相对路径` 引用。
+- **完整右键文件管理**：支持在 AGY 打开、用系统默认软件打开、行内新建文件/文件夹、`F2` 原地重命名、安全移到废纸篓（带二次确认）、复制绝对/相对路径、在访达中显示及在终端中打开目录。
+
+### 5. macOS 持久代码签名（`Antigravity Local Signer`）
 - **根治 macOS TCC 掉权限顽疾**：官方升级或普通 `adhoc` 临时重签每次都会改变应用二进制 `CDHash`，导致 macOS 系统设置里的「完全磁盘访问权限（Full Disk Access）」开关看似还开着，实际权限早已静默失效。
 - 本套件支持在登录钥匙串幂等签发并信任 10 年期本地固定代码签名证书 `Antigravity Local Signer`，执行由内而外（Inside-Out）持久签名——首次绑定后，此后无论升级客户端还是重打补丁重签，系统权限永久稳固不掉线。
 
@@ -167,6 +173,7 @@ tccutil reset All com.google.antigravity
 - **`双击安装中文汉化.command` / `双击卸载还原官方英文.command`**：macOS Finder 双击一键安装与还原入口。
 - **`localization_engine.js`**：核心跨平台 ASAR 内存解包/重包引擎，负责 `--lang zh|en` 注入、紧凑宽屏与 Office/EPUB 速览挂载及签名联动。
 - **`plugins/desktop-context/`**：内置 `Context Pro` 上下文遥测与蜂群全景雷达模块（零 CDP Electron IPC 轻桥接 + 原生 Sidecar 前端 + Python/Node 双端测试套件）。
+- **`plugins/desktop-files/`**：内置 `Workspace Files` 极简右侧工作区文件树插件（零依赖原生 Sidecar + Otty 风格中英双语交互 + Node 单元测试套件，默认随 `./install.sh` 自动注册）。
 - **`scripts/macos_codesign.sh`**：macOS 本地固定签名证书（`Antigravity Local Signer`）幂等管理与 Inside-Out 持久重签工具。
 - **`scripts/ag_audit.js`**：只读沙箱审计与体检工具，支持字典规范质检（`dicts`）、引擎沙箱编译校验（`engine`）、桌面壳动态锚点体检（`asar`）及运行态文本检索（`search` / `slice`）。
 - **`dicts/`**：按模块分类的 JSON 对照翻译字典，当前版本独立词典固定为 `dicts/release.json`。
@@ -271,9 +278,10 @@ node scripts/ag_audit.js dicts
 # 2. 完整校验引擎编译合法性与桌面壳锚点健康度
 node scripts/ag_audit.js check
 
-# 3. Context Pro 插件双端单元测试（修改 plugins/desktop-context/ 必跑）
+# 3. Context Pro 与 Workspace Files 插件单元测试
 python3 -m unittest discover -s plugins/desktop-context/tests
 node --test plugins/desktop-context/tests/*.test.mjs
+node --test plugins/desktop-files/tests/*.test.mjs
 
 # 4. 官方插件市场云端元数据流式零落盘比对审计（加 --local 走离线缓存，加 --json 输出 JSON）
 node .agents/skills/sync-marketplace-plugins/scripts/diff_marketplace_plugins.js

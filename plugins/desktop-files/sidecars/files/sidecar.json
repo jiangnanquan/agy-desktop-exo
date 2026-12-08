@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Workspace Files",
+  "description": "Lightweight project file tree explorer in the right auxiliary pane.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "Files",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Files"
+      }
+    ]
+  }
+}

@@ -859,4 +859,44 @@ test('inject-ring UI (EN fallback & live hot-switch): 默认无汉化回退英�
   assert.equal(dom.document.getElementById('agy-resets-hdr-title').textContent, '官方重置监视与通知');
   assert.equal(dom.document.getElementById('agy-resets-refresh-btn').textContent, '刷新');
   assert.equal(resetsPop.classList.contains('open'), true);
+
+  // Topbar Files pill sits immediately after Reset Watch, auto-shows only when desktop-files is available, and dispatches sidePanelV2 open
+  const topBar = dom.document.getElementById('agy-top-telemetry-bar');
+  const filesBtn = dom.document.getElementById('agy-tb-files');
+  assert.ok(filesBtn, '文件快捷胶囊必须挂载在顶栏');
+  assert.equal(
+    topBar.children.indexOf(filesBtn),
+    topBar.children.indexOf(resetsBtn) + 1,
+    '文件快捷胶囊必须紧贴重置监视右侧'
+  );
+  assert.equal(filesBtn.style.display, 'none', '未注册 desktop-files 时默认自动隐藏');
+
+  const dispatched = [];
+  dom.window.__AGY_REDUX_STORE__ = {
+    getState: () => ({ sidePanelV2: { conversationPanes: {}, newConversationPanes: {} }, sidePanel: {} }),
+    dispatch: (action) => dispatched.push(action),
+  };
+  dom.window.__AGY_FEAT_CTX__ = {
+    get: (k) =>
+      k === 'extensibility'
+        ? {
+            provider: { getState: () => [{ sidecarId: 'desktop-files/files', baseUrl: 'http://127.0.0.1:43210' }] },
+            resolveSidecarUrl: (base) => `${base}/?token=demo`,
+          }
+        : null,
+  };
+  dom.window.__AGY_RING_RENDER__();
+  assert.equal(filesBtn.style.display, 'inline-flex', '检测到 desktop-files 后应自动展示');
+  assert.equal(dom.document.getElementById('agy-tb-files-txt').textContent, '文件');
+
+  filesBtn.click();
+  const setContentAction = dispatched.find((a) => a.type === 'sidePanelV2/setContent');
+  const setActiveAction = dispatched.find((a) => a.type === 'sidePanelV2/setActiveTab');
+  assert.ok(setContentAction, '点击文件胶囊应触发 sidePanelV2/setContent');
+  assert.equal(setContentAction.payload.tabId, 'sidecar__desktop-files/files__/');
+  assert.equal(setContentAction.payload.content.sidecarView.sidecarId, 'desktop-files/files');
+  assert.ok(setActiveAction && setActiveAction.payload.tabId === 'sidecar__desktop-files/files__/');
+
+  dom.window.dispatchMessage({ type: 'agy-context-lang-changed', lang: 'en' });
+  assert.equal(dom.document.getElementById('agy-tb-files-txt').textContent, 'Files');
 });

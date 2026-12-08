@@ -211,6 +211,7 @@ export const CLIENT_UI_SCRIPT = String.raw`
     bust: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
     swarm: '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="5" cy="19" r="2"/><path d="m14.2 9.8 3.3-3.3"/><path d="M9.8 9.8 6.5 6.5"/><path d="m14.2 14.2 3.3 3.3"/><path d="m9.8 14.2-3.3 3.3"/></svg>',
     resets: '<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none"></circle><path d="M5.1 5.1a4.1 4.1 0 0 0 0 5.8M10.9 5.1a4.1 4.1 0 0 1 0 5.8"></path><path d="M2.9 2.9a7.2 7.2 0 0 0 0 10.2M13.1 2.9a7.2 7.2 0 0 1 0 10.2"></path></svg>',
+    files: '<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 4.25A1.35 1.35 0 0 1 3.1 2.9h2.65c.42 0 .82.2 1.07.53l.52.68c.25.33.65.53 1.07.53h4.49a1.35 1.35 0 0 1 1.35 1.35v5.76a1.35 1.35 0 0 1-1.35 1.35H3.1a1.35 1.35 0 0 1-1.35-1.35v-7.5Z"/></svg>',
     turn: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m17 8-5-5-5 5"/><path d="m17 16-5 5-5-5"/></svg>',
     total: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
     panel: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>',
@@ -223,6 +224,8 @@ export const CLIENT_UI_SCRIPT = String.raw`
       new_tab_card: '上下文与蜂群监控',
       tb_resets: '重置监视',
       tb_resets_tip: '官方配额重置监视与通知（仅手工刷新）',
+      tb_files: '文件',
+      tb_files_tip: '点击展开/收起右侧工作区文件树面板',
       tb_ctx_toggle_tip: '点击展开/收起右侧上下文详情面板',
       tb_ctx_model_fallback: '当前模型',
       tb_ctx_word: '上下文',
@@ -306,6 +309,8 @@ export const CLIENT_UI_SCRIPT = String.raw`
       new_tab_card: 'Context Usage',
       tb_resets: 'Reset Watch',
       tb_resets_tip: 'Official Quota Reset Watch (manual refresh only)',
+      tb_files: 'Files',
+      tb_files_tip: 'Click to toggle Workspace Files panel',
       tb_ctx_toggle_tip: 'Click to toggle Context Usage panel',
       tb_ctx_model_fallback: 'Model',
       tb_ctx_word: 'Context',
@@ -874,6 +879,202 @@ export const CLIENT_UI_SCRIPT = String.raw`
 
   window.__AGY_TOGGLE_CONTEXT_SIDECAR__ = toggleContextSidecar;
 
+  function findDesktopFilesSidecarUrl(store, featCtx) {
+    const slot = document.querySelector('[data-sidecar-id="desktop-files/files"]');
+    if (slot?.getAttribute('data-sidecar-url')) {
+      return slot.getAttribute('data-sidecar-url').split('&conversationId=')[0].split('?conversationId=')[0];
+    }
+    const iframe = document.querySelector('iframe[src*="desktop-files"]');
+    if (iframe?.src) {
+      return iframe.src.split('&conversationId=')[0].split('?conversationId=')[0];
+    }
+    try {
+      const ext = featCtx?.get?.('extensibility');
+      const sidecars = ext?.provider?.getState?.();
+      if (Array.isArray(sidecars)) {
+        const sc = sidecars.find(
+          (d) => d?.sidecarId === 'desktop-files/files' || (d?.sidecarId || '').endsWith('/files')
+        );
+        if (sc?.baseUrl) {
+          const resolved =
+            typeof ext.resolveSidecarUrl === 'function'
+              ? ext.resolveSidecarUrl(sc.baseUrl, '/')
+              : sc.baseUrl;
+          if (resolved) {
+            return resolved.split('&conversationId=')[0].split('?conversationId=')[0];
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const st = store?.getState?.();
+      const panes = [
+        ...Object.values(st?.sidePanelV2?.conversationPanes || {}),
+        ...Object.values(st?.sidePanelV2?.newConversationPanes || {}),
+        ...Object.values(st?.sidePanelV2?.customViewPanes || {}),
+        ...(st?.sidePanelV2?.homePane ? [st.sidePanelV2.homePane] : []),
+        ...Object.values(st?.sidePanel?.conversationPanes || {}),
+        ...Object.values(st?.sidePanel?.newConversationPanes || {}),
+        ...Object.values(st?.sidePanel?.customViewPanes || {}),
+        ...(st?.sidePanel?.homePane ? [st.sidePanel.homePane] : []),
+        ...Object.values(st?.auxPaneV2?.conversationPanes || {}),
+        ...Object.values(st?.auxPaneV2?.newConversationPanes || {})
+      ];
+      for (const p of panes) {
+        for (const t of p?.tabs || []) {
+          const sv = t?.content?.sidecarView;
+          const url = sv?.url;
+          if (url && (url.includes('desktop-files') || sv?.sidecarId === 'desktop-files/files')) {
+            return url.split('&conversationId=')[0].split('?conversationId=')[0];
+          }
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function isFilesSidecarAvailable() {
+    if (document.querySelector('[data-tab-id="sidecar__desktop-files/files__/"], [data-sidecar-id="desktop-files/files"]')) {
+      return true;
+    }
+    try {
+      const { store, featCtx } = getReactInternals();
+      return Boolean(findDesktopFilesSidecarUrl(store, featCtx));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isFilesSidecarActiveAndVisible() {
+    const tab = document.querySelector('[data-tab-id="sidecar__desktop-files/files__/"]');
+    if (!tab) return false;
+    const rect = tab.getBoundingClientRect();
+    if (rect.width <= 0 || rect.left >= window.innerWidth - 10) return false;
+    return (
+      tab.getAttribute('aria-selected') === 'true' ||
+      tab.getAttribute('data-selected') === 'true' ||
+      tab.getAttribute('data-state') === 'active' ||
+      tab.classList.contains('bg-secondary') ||
+      Boolean(document.querySelector('iframe[src*="desktop-files"]')?.offsetParent)
+    );
+  }
+
+  function openFilesSidecar() {
+    try {
+      const { store, featCtx, iframeCtx } = getReactInternals();
+      const convId = getActiveConvId();
+      const panelScope = buildPanelScope(convId);
+      const sidecarUrl = findDesktopFilesSidecarUrl(store, featCtx);
+      const tabId = 'sidecar__desktop-files/files__/';
+
+      if (iframeCtx?.setIframeSrc && sidecarUrl) {
+        try {
+          const fullUrl = convId
+            ? (sidecarUrl.includes('?') ? sidecarUrl + '&conversationId=' + convId : sidecarUrl + '?conversationId=' + convId)
+            : sidecarUrl;
+          iframeCtx.setIframeSrc(fullUrl, fullUrl);
+        } catch (_) {}
+      }
+
+      let dispatchedViaStore = false;
+      if (store) {
+        const st = typeof store.getState === 'function' ? store.getState() : null;
+        const hasV2 = !st || st.sidePanelV2 !== undefined;
+        const hasV1 = !st || st.sidePanel !== undefined;
+        const hasLegacyAuxV2 = !st || st.auxPaneV2 !== undefined;
+        const hasLegacyAux = !st || st.auxPane !== undefined;
+
+        const scopeFields = { panelScope, treeId: panelScope };
+        const content = {
+          type: 'sidecarView',
+          sidecarView: {
+            sidecarId: 'desktop-files/files',
+            path: '/',
+            url: sidecarUrl || '',
+            title: 'Files'
+          }
+        };
+        const setPayload = {
+          ...scopeFields,
+          content,
+          tabId,
+          keepOpen: true
+        };
+
+        const currentPaneHasTab = Boolean(
+          [getPaneForScope(st?.sidePanelV2, panelScope), getPaneForScope(st?.sidePanel, panelScope)].some(
+            (p) => Array.isArray(p?.tabs) && p.tabs.some((t) => t?.id === tabId)
+          )
+        );
+        const shouldSetContent = Boolean(sidecarUrl) || !currentPaneHasTab;
+
+        if (hasV2) {
+          if (shouldSetContent && safeDispatch(store, { type: 'sidePanelV2/setContent', payload: setPayload })) {
+            dispatchedViaStore = true;
+          }
+          if (safeDispatch(store, { type: 'sidePanelV2/setActiveTab', payload: { ...scopeFields, tabId } })) {
+            dispatchedViaStore = true;
+          }
+        }
+        if (hasV1) {
+          if (shouldSetContent && safeDispatch(store, { type: 'sidePanel/setContent', payload: setPayload })) {
+            dispatchedViaStore = true;
+          }
+          if (safeDispatch(store, { type: 'sidePanel/setActiveTab', payload: { ...scopeFields, tabId } })) {
+            dispatchedViaStore = true;
+          }
+          if (safeDispatch(store, { type: 'sidePanel/setSidePanelOpen', payload: { ...scopeFields, isOpen: true } })) {
+            dispatchedViaStore = true;
+          }
+        }
+        if (hasLegacyAuxV2 && shouldSetContent) {
+          if (safeDispatch(store, { type: 'auxPaneV2/setContent', payload: setPayload })) {
+            dispatchedViaStore = true;
+          }
+        }
+        if (hasLegacyAux) {
+          if (safeDispatch(store, { type: 'auxPane/setAuxPaneOpen', payload: { ...scopeFields, isOpen: true } })) {
+            dispatchedViaStore = true;
+          }
+        }
+
+        if (dispatchedViaStore) {
+          try {
+            if (window.__TSR_ROUTER__?.navigate) {
+              window.__TSR_ROUTER__.navigate({
+                search: (prev) => ({ ...prev, tab: tabId }),
+                replace: true
+              });
+            }
+          } catch (_) {}
+          return;
+        }
+      }
+
+      const existingTab = document.querySelector('[data-tab-id="sidecar__desktop-files/files__/"]');
+      const toggleAuxBtn = document.querySelector('[data-testid="toggle-aux-sidebar"]');
+      if (existingTab) {
+        const rect = existingTab.getBoundingClientRect();
+        if (rect.left >= window.innerWidth - 20 && toggleAuxBtn) {
+          toggleAuxBtn.click();
+        }
+        existingTab.click();
+        return;
+      }
+      if (toggleAuxBtn) toggleAuxBtn.click();
+    } catch (_) {}
+  }
+
+  function toggleFilesSidecar() {
+    if (isFilesSidecarActiveAndVisible()) {
+      closeContextSidecar();
+      return;
+    }
+    openFilesSidecar();
+  }
+
+  window.__AGY_TOGGLE_FILES_SIDECAR__ = toggleFilesSidecar;
+
   function ensureAuxNewTabEntry() {
     const newTabView = document.querySelector('[data-testid="side-panel-new-tab-view"], [data-testid="aux-pane-new-tab-view"]');
     if (!newTabView) return;
@@ -1273,7 +1474,7 @@ export const CLIENT_UI_SCRIPT = String.raw`
       document.head.appendChild(style);
     }
     style.textContent = [
-      '#' + TOP_BAR_ID + ' { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; padding-right: 2px; -webkit-app-region: no-drag; app-region: no-drag; pointer-events: auto; font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif; z-index: 40; max-width: clamp(180px, 52vw, 520px); overflow: hidden; }',
+      '#' + TOP_BAR_ID + ' { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; padding-right: 2px; -webkit-app-region: no-drag; app-region: no-drag; pointer-events: auto; font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif; z-index: 40; max-width: clamp(180px, 56vw, 580px); overflow: hidden; }',
       '.agy-tb-pill { display: inline-flex; align-items: center; gap: 4.5px; height: 22px; padding: 0 7.5px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground, #666) 13%, transparent); background: color-mix(in srgb, var(--foreground, #888) 5%, transparent); color: var(--secondary-foreground, var(--foreground, #374151)); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; user-select: none; transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease; line-height: 1; -webkit-app-region: no-drag; app-region: no-drag; }',
       '.agy-tb-pill:hover, .agy-tb-pill.active { background: color-mix(in srgb, var(--foreground, #888) 12%, transparent); border-color: color-mix(in srgb, var(--foreground, #666) 26%, transparent); color: var(--foreground, #111827); }',
       '.agy-tb-pill:active, .agy-tb-pill[data-pressed="true"] { transform: scale(0.95); }',
@@ -1292,6 +1493,7 @@ export const CLIENT_UI_SCRIPT = String.raw`
       '.agy-tb-pill.swarm.swarm-warn { border-color: rgba(245, 158, 11, 0.72); box-shadow: inset 0 0 0 0.5px rgba(245, 158, 11, 0.35); }',
       '.agy-tb-resets-icon { display: inline-flex; align-items: center; justify-content: center; color: #3b82f6; flex: none; }',
       '.dark .agy-tb-resets-icon { color: #60a5fa; }',
+      '.agy-tb-files-icon { display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--foreground, #6b7280) 68%, transparent); flex: none; }',
       '#agy-tb-resets[data-busy="true"] .agy-tb-resets-icon svg { animation: agy-resets-pulse 0.8s ease-in-out infinite alternate; }',
       '@keyframes agy-resets-pulse { 0% { transform: scale(0.86); opacity: 0.55; } 100% { transform: scale(1.1); opacity: 1; } }',
       '#' + RESETS_POPOVER_ID + ' { position: fixed; width: 446px; max-width: calc(100vw - 24px); max-height: min(76vh, 580px); border-radius: 12px; background: var(--popover, var(--background, #ffffff)); color: var(--popover-foreground, var(--foreground, #1f2937)); border: 1px solid color-mix(in srgb, var(--foreground, #888) 16%, transparent); box-shadow: 0 14px 36px rgba(0,0,0,0.18); backdrop-filter: blur(18px); font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif; font-size: 12px; line-height: 1.4; z-index: 100000; display: none; flex-direction: column; overflow: hidden; text-align: left; -webkit-app-region: no-drag; app-region: no-drag; pointer-events: auto; }',
@@ -1977,14 +2179,14 @@ export const CLIENT_UI_SCRIPT = String.raw`
 
     const lang = resolveClientLang();
     let topBar = document.getElementById(TOP_BAR_ID);
-    if (topBar && topBar.dataset.v !== '3') {
+    if (topBar && topBar.dataset.v !== '4') {
       topBar.remove();
       topBar = null;
     }
     if (!topBar) {
       topBar = document.createElement('div');
       topBar.id = TOP_BAR_ID;
-      topBar.dataset.v = '3';
+      topBar.dataset.v = '4';
       topBar.setAttribute('data-ag-localization-skip', 'true');
       topBar.innerHTML = [
         '<button type="button" class="agy-tb-pill" id="agy-tb-ctx" style="display:none;">',
@@ -2006,18 +2208,24 @@ export const CLIENT_UI_SCRIPT = String.raw`
         '<button type="button" class="agy-tb-pill resets" id="agy-tb-resets" aria-expanded="false" title="' + ct('tb_resets_tip', null, lang) + '">',
         '  <span class="agy-tb-resets-icon" aria-hidden="true">' + ICONS.resets + '</span>',
         '  <span id="agy-tb-resets-txt">' + ct('tb_resets', null, lang) + '</span>',
+        '</button>',
+        '<button type="button" class="agy-tb-pill files" id="agy-tb-files" style="display:none;" title="' + ct('tb_files_tip', null, lang) + '">',
+        '  <span class="agy-tb-files-icon" aria-hidden="true">' + ICONS.files + '</span>',
+        '  <span id="agy-tb-files-txt">' + ct('tb_files', null, lang) + '</span>',
         '</button>'
       ].join('');
 
-      const resetsBtn = topBar.querySelector('#agy-tb-resets');
-      if (resetsBtn) {
-        const release = () => resetsBtn.removeAttribute('data-pressed');
-        resetsBtn.addEventListener('pointerdown', () => resetsBtn.setAttribute('data-pressed', 'true'));
-        resetsBtn.addEventListener('pointerup', release);
-        resetsBtn.addEventListener('pointercancel', release);
-        resetsBtn.addEventListener('mouseleave', release);
-        resetsBtn.addEventListener('blur', release);
-      }
+      const bindPressFeedback = (btn) => {
+        if (!btn) return;
+        const release = () => btn.removeAttribute('data-pressed');
+        btn.addEventListener('pointerdown', () => btn.setAttribute('data-pressed', 'true'));
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('mouseleave', release);
+        btn.addEventListener('blur', release);
+      };
+      bindPressFeedback(topBar.querySelector('#agy-tb-resets'));
+      bindPressFeedback(topBar.querySelector('#agy-tb-files'));
 
       topBar.addEventListener('click', (e) => {
         e.preventDefault();
@@ -2029,6 +2237,12 @@ export const CLIENT_UI_SCRIPT = String.raw`
           return;
         }
         closeResetsPopover();
+        const filesPill = e.target.closest('#agy-tb-files');
+        if (filesPill) {
+          filesPill.removeAttribute('data-pressed');
+          toggleFilesSidecar();
+          return;
+        }
         const swarmPill = e.target.closest('#agy-tb-swarm');
         if (swarmPill) {
           if (window.__AGY_TOGGLE_CONTEXT_SIDECAR__) {
@@ -2053,6 +2267,14 @@ export const CLIENT_UI_SCRIPT = String.raw`
     const resetsPillTxt = topBar.querySelector('#agy-tb-resets-txt');
     if (resetsPillBtn) resetsPillBtn.title = ct('tb_resets_tip', null, lang);
     if (resetsPillTxt) resetsPillTxt.textContent = ct('tb_resets', null, lang);
+
+    const filesPillBtn = topBar.querySelector('#agy-tb-files');
+    const filesPillTxt = topBar.querySelector('#agy-tb-files-txt');
+    if (filesPillBtn) {
+      filesPillBtn.style.display = isFilesSidecarAvailable() ? 'inline-flex' : 'none';
+      filesPillBtn.title = ct('tb_files_tip', null, lang);
+    }
+    if (filesPillTxt) filesPillTxt.textContent = ct('tb_files', null, lang);
 
     ensureResetsPopover();
 

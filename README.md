@@ -30,14 +30,19 @@
 
 ### 3. Built-in `Context Pro` Telemetry & Swarm Radar (`plugins/desktop-context/`)
 Powered by a **zero-CDP Electron IPC lightweight bridge + native Sidecar plugin** (no `--remote-debugging-port` required):
-- **Top-Bar Live Telemetry Pill**: Real-time context window utilization badge anchored right in the desktop title/top bar.
+- **Top-Bar Live Telemetry Pill & Quick Files Trigger**: Real-time context window utilization badge anchored right in the desktop title/top bar, plus an automatic one-click **Files** (`Workspace Files`) toggle pill right next to Reset Watch.
 - **Official Quota Reset Countdown Monitor**: Tracks active model quota consumption and exact reset countdown windows.
 - **Composer Ring & 3-Minute Cache TTL Tri-Color Alert**: Visual ring indicator around the chat input with green/amber/red countdown alerts before your 3-minute prompt cache expires.
 - **Cache Bust Ledger**: Automatically detects, records, and pinpoints unexpected prompt cache invalidations across turns.
 - **DeepSeek Harness-Style Per-Turn Tool Token Inspector**: Breaks down per-step prompt growth and heavy tool-call payloads so you know exactly which tool ate your context budget.
 - **`[Session] | [Swarm Radar]` Panoramic Dashboard**: Real-time multi-agent / Swarm roster view tracking worker states, assigned models, and optional user-defined model compliance auditing (`audit_rules`), with a one-click **`中 / EN`** live language switch in the top-right corner.
 
-### 4. macOS Persistent Code Signing (`Antigravity Local Signer`)
+### 4. Built-in `Workspace Files` Sidecar (`plugins/desktop-files/`)
+Powered by a **zero-dependency, zero-CDP native Sidecar (`AUX_PANE`)**, automatically linked and registered on every `./install.sh` run (opt out with `--no-files`):
+- **Works Even in Brand-New Blank Conversations**: 4-tier workspace resolution (`onWorkspaceChange` live hot-switch → `getWorkspaceUris` → conversation metadata → recent projects dropdown).
+- **Otty-Style Bilingual (`zh` / `en`) Tree**: Recursive search, persistent hidden-file toggle, collapse all, subfolder focus/up navigation, double-click to open in native AGY file tabs, drag-and-drop `@relative/path` mentions, inline create/rename (`F2`), OS Trash with confirmation, copy absolute/relative path, Reveal in Finder/Explorer, and Open in Terminal.
+
+### 5. macOS Persistent Code Signing (`Antigravity Local Signer`)
 - Solves macOS's notorious **TCC permission amnesia**: official client updates or standard `adhoc` re-signing change the app's `CDHash` every time, silently breaking **Full Disk Access**, folder permissions, and Automation toggles.
 - Idempotently generates a 10-year local code-signing certificate (`Antigravity Local Signer`) in your login keychain and performs Inside-Out signing so macOS permissions survive updates and re-patching permanently.
 
@@ -161,6 +166,7 @@ Then open **System Settings -> Privacy & Security -> Full Disk Access**, select 
 - **`双击安装中文汉化.command` / `双击卸载还原官方英文.command`**: Finder double-click install & restore launchers for macOS.
 - **`localization_engine.js`**: Zero-dependency Node.js ASAR unpack/patch/repack engine, `--lang en|zh` injector, wide-layout & Office/EPUB preview enhancements, and Inside-Out codesign integration.
 - **`plugins/desktop-context/`**: Built-in `Context Pro` telemetry & Swarm Radar module (zero-CDP Electron IPC bridge + native Sidecar UI + Python/Node test suites).
+- **`plugins/desktop-files/`**: Built-in `Workspace Files` lightweight right-pane file tree plugin (zero-dependency native Sidecar + bilingual Otty-style UI + Node test suite, auto-registered by `./install.sh`).
 - **`scripts/macos_codesign.sh`**: Idempotent `Antigravity Local Signer` keychain certificate manager and Inside-Out persistent codesigner.
 - **`scripts/ag_audit.js`**: Read-only VM sandbox auditor for dictionaries, engine syntax, and `app.asar` anchor health.
 - **`dicts/`**: Modular JSON translation dictionaries (`release.json`, `common.json`, `menu_nav.json`, `page_agents.json`, `page_mcp_knowledge.json`, `marketplace_plugins.json`, `page_settings.json`, `page_workspaces.json`).
@@ -193,9 +199,10 @@ node scripts/ag_audit.js dicts
 # 2. Full engine check: dicts + sandboxed generateJs() + app.asar anchor verification
 node scripts/ag_audit.js check
 
-# 3. Context Pro test suites (required when touching plugins/desktop-context/)
+# 3. Built-in plugin test suites (Context Pro & Workspace Files)
 python3 -m unittest discover -s plugins/desktop-context/tests
 node --test plugins/desktop-context/tests/*.test.mjs
+node --test plugins/desktop-files/tests/*.test.mjs
 ```
 
 ---

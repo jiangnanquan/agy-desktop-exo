@@ -29,6 +29,7 @@ HAS_LANG_ARG=false
 BRAND_TITLE=""
 HAS_BRAND_ARG=false
 WITH_CONTEXT=false
+WITH_FILES=true
 CONTEXT_ONLY=false
 SETUP_CERT_ONLY=false
 RESIGN_ONLY=false
@@ -77,6 +78,10 @@ while [ $# -gt 0 ]; do
             ;;
         --with-context)
             WITH_CONTEXT=true
+            shift
+            ;;
+        --no-files)
+            WITH_FILES=false
             shift
             ;;
         --context-only)
@@ -178,6 +183,7 @@ Usage: ./install.sh [options]
 Modular Options:
   --lang <zh|en>            UI language: 'en' keeps 100% official English UI + UX enhancements; 'zh' enables Simplified Chinese UI (default: zh)
   --with-context            Also deploy & inject Context Pro (Sidecar symlink + config + zero-CDP IPC bridge)
+  --no-files                Skip automatic registration of the built-in Workspace Files sidecar plugin
   --context-only            Deploy & inject Context Pro only (leave main UI / layout untouched)
   --brand-title <mode>      Top-left brand label: 'english' (default) or 'hidden'
 
@@ -202,6 +208,7 @@ EOF
 核心与模块化选项:
   --lang <zh|en>            界面语言：zh 启用简体中文全量汉化与增强（默认）；en 保留 100% 官方原版英文界面并启用宽屏/Office 增强
   --with-context            全家桶模式：部署第 1 层界面/UX 增强后，自动部署并叠加 Context Pro（零 CDP 遥测与蜂群雷达）
+  --no-files                跳过内置 Workspace Files（工作区文件树）侧边栏插件的自动注册
   --context-only            仅部署并叠加 Context Pro，不改动第 1 层主界面与宽屏设置
   --brand-title <mode>      左上角品牌显示方式：english（默认推荐）或 hidden（隐藏品牌名）
 
@@ -699,6 +706,70 @@ fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", { encoding: "utf8
     fi
 }
 
+deploy_workspace_files_plugin() {
+    local files_src="$SCRIPT_DIR/plugins/desktop-files"
+    if [ ! -d "$files_src" ] || [ ! -f "$files_src/plugin.json" ]; then
+        msg "[跳过] 未找到内置 Workspace Files 插件目录: $files_src" \
+            "[Skip] Built-in Workspace Files plugin directory not found: $files_src"
+        return 0
+    fi
+
+    local plugins_dir="$GEMINI_BASE_DIR/config/plugins"
+    local files_link="$plugins_dir/desktop-files"
+    local state_path="$GEMINI_BASE_DIR/desktop-files-state.json"
+
+    mkdir -p "$GEMINI_BASE_DIR" "$GEMINI_BASE_DIR/config" "$plugins_dir"
+    fix_user_ownership "$GEMINI_BASE_DIR"
+    fix_user_ownership "$GEMINI_BASE_DIR/config"
+    fix_user_ownership "$plugins_dir"
+
+    if [ -L "$files_link" ]; then
+        ln -sfn "$files_src" "$files_link"
+    elif [ -e "$files_link" ]; then
+        local bak_dir="${files_link}.bak.$(date +%Y%m%d%H%M%S)"
+        mv "$files_link" "$bak_dir"
+        fix_user_ownership "$bak_dir"
+        msg "[备份] 已将原有非软链文件树插件目录备份至: $bak_dir" \
+            "[Backup] Backed up existing desktop-files directory to: $bak_dir"
+        ln -sfn "$files_src" "$files_link"
+    else
+        ln -s "$files_src" "$files_link"
+    fi
+    fix_user_ownership "$files_link"
+    msg "[挂载] Workspace Files 文件树插件软链已就绪: $files_link -> $files_src" \
+        "[Link] Workspace Files plugin linked: $files_link -> $files_src"
+
+    if [ "$HAS_LANG_ARG" = true ]; then
+        node -e '
+const fs = require("fs");
+const path = require("path");
+const statePath = process.argv[1];
+const nextLang = process.argv[2] || "auto";
+let st = {};
+if (fs.existsSync(statePath)) {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(statePath, "utf8"));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) st = parsed;
+    } catch (_) {}
+}
+st.lang = nextLang;
+fs.mkdirSync(path.dirname(statePath), { recursive: true });
+fs.writeFileSync(statePath, JSON.stringify(st, null, 2) + "\n", { encoding: "utf8", mode: 0o644 });
+' "$state_path" "$UI_LANG"
+        chmod 0644 "$state_path" 2>/dev/null || true
+        fix_user_ownership "$state_path"
+    fi
+
+    local agy_bin=""
+    agy_bin="$(command -v agy 2>/dev/null || true)"
+    if [ -z "$agy_bin" ] && [ -x "$TARGET_HOME/.local/bin/agy" ]; then
+        agy_bin="$TARGET_HOME/.local/bin/agy"
+    fi
+    if [ -n "$agy_bin" ] && [ -x "$agy_bin" ]; then
+        run_as_target_user "$agy_bin" plugin enable desktop-files >/dev/null 2>&1 || true
+    fi
+}
+
 reapply_meme_overlay_if_needed() {
     local meme_install="$GEMINI_BASE_DIR/config/plugins/agy-meme/install.sh"
     if [ "$HAD_MEME_OVERLAY" = true ] && [ -f "$meme_install" ]; then
@@ -820,6 +891,11 @@ else
 
     reapply_meme_overlay_if_needed
 
+    if [ "$WITH_FILES" = true ]; then
+        echo ""
+        deploy_workspace_files_plugin
+    fi
+
     if [ "$WITH_CONTEXT" = true ]; then
         echo ""
         deploy_context_pro_files
@@ -840,16 +916,16 @@ if [ "$CONTEXT_ONLY" = true ]; then
         "Info: Context Pro has been linked and injected. Please restart Antigravity Desktop."
 elif [ "$UI_LANG" = "en" ]; then
     if [ "$WITH_CONTEXT" = true ]; then
-        echo "Info: Official English UI + EXO Enhancements + Context Pro deployed successfully."
+        echo "Info: Official English UI + EXO Enhancements + Workspace Files + Context Pro deployed successfully."
     else
-        echo "Info: Official English UI + EXO Enhancements (94% Wide Chat & Office/EPUB Preview) deployed."
+        echo "Info: Official English UI + EXO Enhancements (94% Wide Chat, Office/EPUB Preview & Workspace Files) deployed."
     fi
     echo "Please launch or restart Antigravity Desktop to enjoy the enhanced experience!"
 else
     if [ "$WITH_CONTEXT" = true ]; then
-        echo "提示：简体中文汉化 + 宽屏/Office 预览 + Context Pro 全家桶已成功部署！"
+        echo "提示：简体中文汉化 + 宽屏/Office 预览 + Workspace Files 文件树 + Context Pro 全家桶已成功部署！"
     else
-        echo "提示：简体中文汉化与 UX 增强已成功部署！"
+        echo "提示：简体中文汉化、UX 增强与 Workspace Files 文件树插件已成功部署！"
     fi
     echo "请启动或重启 Antigravity 客户端即可畅享增强体验！"
 fi

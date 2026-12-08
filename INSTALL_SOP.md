@@ -26,9 +26,10 @@ Ask which module bundle they want to install:
 
 - **Option 1 — Recommended All-in-One（推荐全家桶，`--with-context`）**:
   - `94%` Compact Wide Chat Layout + `.xlsx / .docx / .pptx / .epub` Native Sidebar Preview & One-Click Open
+  - Built-in **`Workspace Files`** (`plugins/desktop-files`): Zero-dependency Otty-style right-pane file tree (auto-registered on every install; works in blank new conversations, supports double-click native tab, `@relative/path` drag, inline create/rename, OS Trash, and top-bar quick toggle next to Reset Watch).
   - Built-in **`Context Pro`** (`plugins/desktop-context`): Top-bar live telemetry pill, official quota reset countdown monitor, composer ring & 3-minute cache TTL tri-color alert, Cache Bust ledger, DeepSeek Harness-style per-turn tool token inspector, and `[Session] | [Swarm Radar]` panoramic dashboard (with live `中 / EN` toggle).
 - **Option 2 — Core UX Only（轻量底座，不含 `--with-context`）**:
-  - UI language mode (`zh` or `en`) + `94%` Compact Wide Layout + Office/EPUB Sidebar Preview only (skips `Context Pro`).
+  - UI language mode (`zh` or `en`) + `94%` Compact Wide Layout + Office/EPUB Sidebar Preview + auto-registered **`Workspace Files`** sidecar (skips `Context Pro`; pass `--no-files` to skip `Workspace Files`).
 - **Option 3 — Telemetry Plugin Only（纯遥测插件，`--context-only`）**:
   - Leaves main UI localization, wide layout, and Office/EPUB preview untouched; deploys and injects `plugins/desktop-context` (`Context Pro` zero-CDP Electron IPC bridge + native Sidecar plugin) only.
 - **Optional Ecosystem Add-on（附带可选生态询问）**:

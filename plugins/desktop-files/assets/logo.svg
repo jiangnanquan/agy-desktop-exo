@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="folder-back" x1="8" y1="12" x2="56" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7c7c84"/>
+      <stop offset="100%" stop-color="#5c5c64"/>
+    </linearGradient>
+    <linearGradient id="folder-front" x1="10" y1="24" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#bdbdc4"/>
+      <stop offset="55%" stop-color="#9a9aa3"/>
+      <stop offset="100%" stop-color="#7f7f88"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="20" y1="14" x2="46" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fafafa"/>
+      <stop offset="100%" stop-color="#e4e4e7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 文件夹背板（中性石墨灰） -->
+  <path
+    d="M8 16.5C8 13.46 10.46 11 13.5 11H24.2C25.85 11 27.4 11.78 28.39 13.1L30.5 15.9C31.26 16.91 32.45 17.5 33.71 17.5H50.5C53.54 17.5 56 19.96 56 23V47.5C56 50.54 53.54 53 50.5 53H13.5C10.46 53 8 50.54 8 47.5V16.5Z"
+    fill="url(#folder-back)"
+    stroke="#424248"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+
+  <!-- 夹层文件页 -->
+  <rect
+    x="15"
+    y="19"
+    width="34"
+    height="16"
+    rx="3.5"
+    fill="url(#sheet)"
+    stroke="#5c5c64"
+    stroke-width="1.5"
+  />
+  <path d="M21 24.5H36" stroke="#686870" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M21 29.5H43" stroke="#a1a1aa" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- 文件夹前盖（银灰渐变，深浅底均清晰） -->
+  <path
+    d="M7.5 29C7.5 26.51 9.51 24.5 12 24.5H52C54.49 24.5 56.5 26.51 56.5 29L54.4 48.2C54.11 50.93 51.8 53 49.05 53H14.95C12.2 53 9.89 50.93 9.6 48.2L7.5 29Z"
+    fill="url(#folder-front)"
+    stroke="#424248"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+
+  <!-- 顶部柔和反光边 -->
+  <path
+    d="M11.5 27.2H52.5"
+    stroke="#ffffff"
+    stroke-opacity="0.52"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>

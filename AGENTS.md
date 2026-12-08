@@ -12,8 +12,9 @@
    - **宿主自保双阶段铁律**：若当前 AI 运行在 **Antigravity Desktop 桌面客户端内部会话**中，严禁直接执行改写 `app.asar` 的 `./install.sh` / `./uninstall.sh` 主流程（防杀死当前宿主会话）；必须在会话内仅执行**阶段 A**（环境检查、`./install.sh --setup-cert`、写入 `~/.gemini/context-pro-config.json`），随后输出复制即用的**阶段 B 独立外部终端命令**交由用户粘贴运行。仅在外部独立 CLI 终端会话中才可直接代用户跑完 `./install.sh`。
 2. **开发者侧补充翻译 / 修复漏译 / 升级版本词典 / 修改汉化引擎**：
    - 凡涉及词典增删改、漏译截图修复、官方客户端版本升级适配、插件市场词条同步或 `localization_engine.js` 修改时，**严格遵守下文第 1～7 节开发规范**（开发验证期间严禁直接执行安装脚本，统一走 `node scripts/ag_audit.js` 只读沙箱质检）。
-3. **`Context Pro` 插件源码开发与维护**：
-   - 凡涉及 `plugins/desktop-context/` 子目录的代码或界面修改时，**严格遵守下文第 8 节开发与测试边界**。
+3. **内置插件源码开发与维护（`Context Pro` / `Workspace Files`）**：
+   - 凡涉及 `plugins/desktop-context/` 子目录的代码或界面修改时，**严格遵守下文第 8 节开发与测试边界**；
+   - 凡涉及 `plugins/desktop-files/` 子目录的代码或界面修改时，**严格遵守下文第 9 节开发与测试边界**。
 
 ## 1. 当前目标与权威基准
 
@@ -91,4 +92,13 @@
   ```bash
   python3 -m unittest discover -s plugins/desktop-context/tests
   node --test plugins/desktop-context/tests/*.test.mjs
+  ```
+
+## 9. `plugins/desktop-files`（Workspace Files）开发与测试边界
+
+- **模块职责**：`plugins/desktop-files/` 提供纯原生零依赖、零 ASAR 侵入的右侧辅助面板工作区文件树插件（`SIDECAR_UI_ENTRYPOINT_AUX_PANE`），涵盖 Otty 风格中英双语文件树、4 级工作区感知（兼容新开空白对话）、递归搜索、隐藏文件显隐开关、双击 AGY 原生标签页打开、拖拽 `@相对路径` 引用、行内新建/重命名及系统废纸篓安全删除，并由根目录 `install.sh` 默认自动软链注册。
+- **中英双语与安全边界**：前端 `I18N.zh` 与 `I18N.en` 键集合必须严格 1:1 对齐；所有文件系统写入/重命名/删除操作必须经过根目录越界校验且严禁硬删；所有外部系统命令必须通过 `execFile`/`spawn` 参数数组调用。
+- **交付前单测门禁**：修改 `plugins/desktop-files/` 下任何文件后，必须通过 Node.js 自动化测试套件：
+  ```bash
+  node --test plugins/desktop-files/tests/*.test.mjs
   ```
