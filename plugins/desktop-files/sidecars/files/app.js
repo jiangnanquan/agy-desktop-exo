@@ -9,6 +9,15 @@
       searchPlaceholder: '查找文件...',
       upTitle: '返回上一级目录',
       collapseTitle: '全部折叠',
+      sortTitle: (label, dir) => `排序：${label} (${dir})`,
+      sortName: '文件名排序',
+      sortCreated: '创建时间排序',
+      sortModified: '更新时间排序',
+      sortShortName: '文件名',
+      sortShortCreated: '创建时间',
+      sortShortModified: '更新时间',
+      sortAsc: '升序',
+      sortDesc: '降序',
       showHiddenTitle: '显示隐藏文件',
       hideHiddenTitle: '隐藏以点开头的文件',
       refreshTitle: '刷新目录树',
@@ -56,6 +65,7 @@
       toastTrashed: (name) => `已移到废纸篓：${name}`,
       toastHiddenOn: '已显示隐藏文件',
       toastHiddenOff: '已隐藏点文件',
+      toastSorted: (label, dir) => `已切换：${label} (${dir})`,
       toastCollapsed: '已折叠全部目录',
       toastRefreshed: '已刷新',
       toastOpenedDefault: (name) => `已用默认软件打开：${name}`,
@@ -70,6 +80,15 @@
       searchPlaceholder: 'Find',
       upTitle: 'Go to parent folder',
       collapseTitle: 'Collapse all folders',
+      sortTitle: (label, dir) => `Sort: ${label} (${dir})`,
+      sortName: 'Name',
+      sortCreated: 'Created Time',
+      sortModified: 'Modified Time',
+      sortShortName: 'Name',
+      sortShortCreated: 'Created',
+      sortShortModified: 'Updated',
+      sortAsc: 'Asc',
+      sortDesc: 'Desc',
       showHiddenTitle: 'Show hidden files',
       hideHiddenTitle: 'Hide dotfiles',
       refreshTitle: 'Refresh tree',
@@ -117,6 +136,7 @@
       toastTrashed: (name) => `Moved to Trash: ${name}`,
       toastHiddenOn: 'Showing hidden files',
       toastHiddenOff: 'Hiding dotfiles',
+      toastSorted: (label, dir) => `Sorted by ${label} (${dir})`,
       toastCollapsed: 'Collapsed all folders',
       toastRefreshed: 'Refreshed',
       toastOpenedDefault: (name) => `Opened externally: ${name}`,
@@ -132,6 +152,8 @@
     lang: 'zh',
     platform: 'darwin',
     showHidden: false,
+    sortBy: 'name',
+    sortOrder: 'asc',
     // 宿主当前工作区列表（可能为多根）
     hostWorkspaces: [],
     // 最近打开过的项目（来自 conversation_summaries.db）
@@ -173,6 +195,8 @@
     searchClear: $('search-clear'),
     btnUp: $('btn-up'),
     btnCollapse: $('btn-collapse'),
+    btnSort: $('btn-sort'),
+    sortDropdown: $('sort-dropdown'),
     btnHidden: $('btn-hidden'),
     icoEyeOff: $('ico-eye-off'),
     icoEyeOn: $('ico-eye-on'),
@@ -278,8 +302,96 @@
     el.btnLang.title = t('langSwitchTitle');
     el.btnLang.textContent = state.lang === 'zh' ? '中' : 'EN';
     el.focusExit.textContent = t('focusExit');
+    updateSortButtonUi();
     updateHiddenButtonUi();
     syncTabTitle();
+  }
+
+  function sortLabel(sortBy, short = false) {
+    if (sortBy === 'created') return short ? t('sortShortCreated') : t('sortCreated');
+    if (sortBy === 'modified') return short ? t('sortShortModified') : t('sortModified');
+    return short ? t('sortShortName') : t('sortName');
+  }
+
+  function updateSortButtonUi() {
+    const isCustom = state.sortBy !== 'name' || state.sortOrder !== 'asc';
+    el.btnSort.classList.toggle('active', isCustom);
+    const dirLabel = state.sortOrder === 'desc' ? t('sortDesc') : t('sortAsc');
+    el.btnSort.title = t('sortTitle', sortLabel(state.sortBy, true), dirLabel);
+    if (!el.sortDropdown.hidden) {
+      renderSortDropdown();
+    }
+  }
+
+  function formatStatusRight() {
+    const parts = [];
+    if (state.sortBy !== 'name' || state.sortOrder !== 'asc') {
+      const arrow = state.sortOrder === 'desc' ? '↓' : '↑';
+      parts.push(`${sortLabel(state.sortBy, true)} ${arrow}`);
+    }
+    if (state.showHidden) {
+      parts.push('.*');
+    }
+    return parts.join(' · ');
+  }
+
+  function renderSortDropdown() {
+    const options = [
+      { key: 'name', label: t('sortName'), defaultOrder: 'asc' },
+      { key: 'created', label: t('sortCreated'), defaultOrder: 'desc' },
+      { key: 'modified', label: t('sortModified'), defaultOrder: 'desc' },
+    ];
+    el.sortDropdown.innerHTML = '';
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sort-option';
+      const isSelected = state.sortBy === opt.key;
+      if (isSelected) btn.classList.add('active');
+      btn.setAttribute('role', 'menuitemradio');
+      btn.setAttribute('aria-checked', String(isSelected));
+
+      const lbl = document.createElement('span');
+      lbl.textContent = opt.label;
+      btn.appendChild(lbl);
+
+      const dirTag = document.createElement('span');
+      dirTag.className = 'sort-dir-tag';
+      dirTag.textContent = isSelected ? (state.sortOrder === 'desc' ? '↓' : '↑') : '';
+      btn.appendChild(dirTag);
+
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (state.sortBy === opt.key) {
+          state.sortOrder = state.sortOrder === 'desc' ? 'asc' : 'desc';
+        } else {
+          state.sortBy = opt.key;
+          state.sortOrder = opt.defaultOrder;
+        }
+        toggleSortDropdown(false);
+        updateSortButtonUi();
+        apiPost('/api/state', { sortBy: state.sortBy, sortOrder: state.sortOrder }).catch(() => {});
+        const dirText = state.sortOrder === 'desc' ? t('sortDesc') : t('sortAsc');
+        showToast(t('toastSorted', sortLabel(state.sortBy, true), dirText));
+        await refreshCurrentTree();
+      });
+
+      el.sortDropdown.appendChild(btn);
+    }
+  }
+
+  function toggleSortDropdown(forceOpen) {
+    const next = forceOpen !== undefined ? Boolean(forceOpen) : el.sortDropdown.hidden;
+    if (next) {
+      hideContextMenu();
+      toggleWorkspaceDropdown(false);
+      renderSortDropdown();
+      el.sortDropdown.hidden = false;
+      el.btnSort.setAttribute('aria-expanded', 'true');
+    } else {
+      el.sortDropdown.hidden = true;
+      el.btnSort.setAttribute('aria-expanded', 'false');
+    }
   }
 
   function updateHiddenButtonUi() {
@@ -426,6 +538,8 @@
       root: state.currentRoot,
       dir: relDir,
       showHidden: state.showHidden,
+      sortBy: state.sortBy,
+      sortOrder: state.sortOrder,
     });
     if (!res.ok) {
       return { ok: false, res };
@@ -545,6 +659,8 @@
       root: state.currentRoot,
       query,
       showHidden: state.showHidden,
+      sortBy: state.sortBy,
+      sortOrder: state.sortOrder,
     });
     if (!res.ok) {
       showToast(t('toastOpenFailed', translateError(res)));
@@ -928,7 +1044,7 @@
 
     const rootCount = (state.dirCache.get('') || []).length;
     el.statusLeft.textContent = t('itemsCount', rootCount);
-    el.statusRight.textContent = state.showHidden ? '• .*' : '';
+    el.statusRight.textContent = formatStatusRight();
   }
 
   function renderSearchResults() {
@@ -937,7 +1053,7 @@
     if (!state.searchItems.length) {
       el.treeRoot.innerHTML = `<div class="empty-state">${escapeHtml(t('noSearchMatches'))}</div>`;
       el.statusLeft.textContent = t('searchCount', 0, false);
-      el.statusRight.textContent = '';
+      el.statusRight.textContent = formatStatusRight();
       return;
     }
     const frag = document.createDocumentFragment();
@@ -946,7 +1062,7 @@
     }
     el.treeRoot.appendChild(frag);
     el.statusLeft.textContent = t('searchCount', state.searchItems.length, state.searchTruncated);
-    el.statusRight.textContent = state.showHidden ? '• .*' : '';
+    el.statusRight.textContent = formatStatusRight();
   }
 
   async function focusFolder(item) {
@@ -982,6 +1098,7 @@
 
   // --- 右键上下文菜单 ---
   function openContextMenu(clientX, clientY, item) {
+    toggleSortDropdown(false);
     const win = isWin();
     const groups = [];
 
@@ -1132,6 +1249,7 @@
     const next = forceOpen !== undefined ? Boolean(forceOpen) : el.wsDropdown.hidden;
     if (next) {
       hideContextMenu();
+      toggleSortDropdown(false);
       renderWorkspaceDropdown();
       el.wsDropdown.hidden = false;
     } else {
@@ -1272,6 +1390,11 @@
       showToast(t('toastCollapsed'));
     });
 
+    el.btnSort.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleSortDropdown();
+    });
+
     el.btnHidden.addEventListener('click', async () => {
       state.showHidden = !state.showHidden;
       updateHiddenButtonUi();
@@ -1356,11 +1479,15 @@
       if (!el.wsDropdown.hidden && !el.wsDropdown.contains(e.target) && !el.wsPickerBtn.contains(e.target)) {
         toggleWorkspaceDropdown(false);
       }
+      if (!el.sortDropdown.hidden && !el.sortDropdown.contains(e.target) && !el.btnSort.contains(e.target)) {
+        toggleSortDropdown(false);
+      }
     });
 
     window.addEventListener('blur', () => {
       hideContextMenu();
       toggleWorkspaceDropdown(false);
+      toggleSortDropdown(false);
     });
 
     el.confirmCancel.addEventListener('click', () => closeConfirm(false));
@@ -1380,6 +1507,7 @@
       } else if (e.key === 'Escape') {
         hideContextMenu();
         toggleWorkspaceDropdown(false);
+        toggleSortDropdown(false);
       }
     });
   }
@@ -1409,6 +1537,8 @@
     if (boot?.ok) {
       state.platform = boot.platform || 'darwin';
       state.showHidden = Boolean(boot.state?.showHidden);
+      state.sortBy = boot.state?.sortBy || 'name';
+      state.sortOrder = boot.state?.sortOrder || (state.sortBy === 'name' ? 'asc' : 'desc');
       state.lang = detectDefaultLang(boot.state?.lang);
       state.recentWorkspaces = Array.isArray(boot.recentWorkspaces) ? boot.recentWorkspaces : [];
     } else {

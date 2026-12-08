@@ -94,6 +94,8 @@ app.api('/api/state', (data) => {
     const state = updateFilesState({
       showHidden: data?.showHidden,
       lang: data?.lang,
+      sortBy: data?.sortBy,
+      sortOrder: data?.sortOrder,
       lastRoot: data?.lastRoot,
     });
     return { ok: true, state };
@@ -108,7 +110,11 @@ app.api('/api/tree', (data) => {
     if (!root) {
       return { ok: false, code: 'NO_WORKSPACE', error: 'No active workspace directory' };
     }
-    const result = listDirectory(root, data?.dir || '', { showHidden: Boolean(data?.showHidden) });
+    const result = listDirectory(root, data?.dir || '', {
+      showHidden: Boolean(data?.showHidden),
+      sortBy: data?.sortBy,
+      sortOrder: data?.sortOrder,
+    });
     return { ok: true, ...result };
   } catch (err) {
     return formatError(err);
@@ -123,6 +129,8 @@ app.api('/api/search', (data) => {
     }
     const result = searchDirectory(root, data?.query || '', {
       showHidden: Boolean(data?.showHidden),
+      sortBy: data?.sortBy,
+      sortOrder: data?.sortOrder,
       maxResults: typeof data?.maxResults === 'number' ? data.maxResults : 150,
     });
     return { ok: true, ...result };

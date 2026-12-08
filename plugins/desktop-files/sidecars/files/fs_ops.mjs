@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { resolveGeminiDir } from './config.mjs';
+import { normalizeSortBy, normalizeSortOrder, resolveGeminiDir } from './config.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -120,10 +120,15 @@ export function validateEntryName(rawName, { allowNested = false } = {}) {
 function buildEntryDescriptor(rootDir, fullPath, direntName, isDirectory, isSymlink) {
   let size = 0;
   let mtimeMs = 0;
+  let createdMs = 0;
   try {
     const st = fs.statSync(fullPath);
     size = st.size;
-    mtimeMs = st.mtimeMs;
+    mtimeMs = st.mtimeMs || 0;
+    // macOS/Windows 优先使用真实创建时间 birthtimeMs；部分 Linux 文件系统缺失时平滑回退 ctimeMs/mtimeMs
+    createdMs = Number.isFinite(st.birthtimeMs) && st.birthtimeMs > 0
+      ? st.birthtimeMs
+      : (st.ctimeMs || mtimeMs || 0);
     if (isSymlink) {
       isDirectory = st.isDirectory();
     }
@@ -143,18 +148,33 @@ function buildEntryDescriptor(rootDir, fullPath, direntName, isDirectory, isSyml
     isHidden: direntName.startsWith('.'),
     size,
     mtimeMs,
+    createdMs,
     ext: isDirectory ? '' : path.extname(direntName).toLowerCase(),
   };
 }
 
-function sortTreeItems(items) {
+export function sortTreeItems(items, { sortBy = 'name', sortOrder } = {}) {
+  const mode = normalizeSortBy(sortBy);
+  const order = normalizeSortOrder(sortOrder, mode);
+  const dir = order === 'desc' ? -1 : 1;
+
   return items.sort((a, b) => {
     if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+    if (mode === 'created') {
+      const diff = (a.createdMs || 0) - (b.createdMs || 0);
+      if (diff !== 0) return diff * dir;
+    } else if (mode === 'modified') {
+      const diff = (a.mtimeMs || 0) - (b.mtimeMs || 0);
+      if (diff !== 0) return diff * dir;
+    } else {
+      const cmp = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+      if (cmp !== 0) return cmp * dir;
+    }
     return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
   });
 }
 
-export function listDirectory(rootDir, relDir = '', { showHidden = false } = {}) {
+export function listDirectory(rootDir, relDir = '', { showHidden = false, sortBy = 'name', sortOrder } = {}) {
   const { root, fullPath: targetDir } = resolveSafeSubpath(rootDir, relDir);
   if (!fs.existsSync(targetDir)) {
     throw new FsOpError('NOT_FOUND', `Directory not found: ${targetDir}`);
@@ -175,7 +195,7 @@ export function listDirectory(rootDir, relDir = '', { showHidden = false } = {})
     items.push(buildEntryDescriptor(root, childFull, name, entry.isDirectory(), entry.isSymbolicLink()));
   }
 
-  sortTreeItems(items);
+  sortTreeItems(items, { sortBy, sortOrder });
   const parentRoot = path.dirname(root);
   return {
     root,
@@ -204,7 +224,11 @@ function scoreMatch(nameLower, relLower, tokens) {
   return score - depth * 2;
 }
 
-export function searchDirectory(rootDir, rawQuery, { showHidden = false, maxResults = 150, maxVisited = 15000 } = {}) {
+export function searchDirectory(
+  rootDir,
+  rawQuery,
+  { showHidden = false, sortBy = 'name', sortOrder, maxResults = 150, maxVisited = 15000 } = {}
+) {
   const { root } = resolveSafeSubpath(rootDir, '');
   const query = String(rawQuery || '').trim();
   if (!query) {
@@ -264,7 +288,21 @@ export function searchDirectory(rootDir, rawQuery, { showHidden = false, maxResu
     }
   }
 
+  const mode = normalizeSortBy(sortBy);
+  const order = normalizeSortOrder(sortOrder, mode);
+  const dir = order === 'desc' ? -1 : 1;
+
   scored.sort((a, b) => {
+    if (mode === 'created') {
+      const diff = (a.item.createdMs || 0) - (b.item.createdMs || 0);
+      if (diff !== 0) return diff * dir;
+    } else if (mode === 'modified') {
+      const diff = (a.item.mtimeMs || 0) - (b.item.mtimeMs || 0);
+      if (diff !== 0) return diff * dir;
+    } else if (order === 'desc') {
+      const cmp = a.item.name.localeCompare(b.item.name, undefined, { numeric: true, sensitivity: 'base' });
+      if (cmp !== 0) return cmp * dir;
+    }
     if (b.score !== a.score) return b.score - a.score;
     if (a.item.isDirectory !== b.item.isDirectory) return a.item.isDirectory ? -1 : 1;
     return a.item.relPath.localeCompare(b.item.relPath, undefined, { numeric: true, sensitivity: 'base' });

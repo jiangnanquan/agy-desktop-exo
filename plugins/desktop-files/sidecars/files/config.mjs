@@ -12,6 +12,18 @@ export function normalizeLangSetting(rawLang) {
   return 'auto';
 }
 
+export function normalizeSortBy(rawSortBy) {
+  const val = String(rawSortBy || 'name').trim().toLowerCase();
+  if (val === 'created' || val === 'modified' || val === 'name') return val;
+  return 'name';
+}
+
+export function normalizeSortOrder(rawSortOrder, sortBy = 'name') {
+  const val = String(rawSortOrder || '').trim().toLowerCase();
+  if (val === 'asc' || val === 'desc') return val;
+  return sortBy === 'name' ? 'asc' : 'desc';
+}
+
 export function resolveGeminiDir(options = {}) {
   if (options && typeof options.geminiDir === 'string' && options.geminiDir.trim()) {
     return options.geminiDir.trim();
@@ -72,10 +84,15 @@ export function readFilesState(options = {}) {
   const sharedLang = typeof shared.lang === 'string' && shared.lang.trim() ? normalizeLangSetting(shared.lang) : 'auto';
   const effectiveLang = ownLang !== 'auto' ? ownLang : sharedLang;
 
+  const sortBy = normalizeSortBy(raw.sortBy);
+  const sortOrder = normalizeSortOrder(raw.sortOrder, sortBy);
+
   return {
     lang: effectiveLang,
     ownLang,
     showHidden: raw.showHidden === true,
+    sortBy,
+    sortOrder,
     lastRoot: typeof raw.lastRoot === 'string' ? raw.lastRoot.trim() : '',
   };
 }
@@ -90,6 +107,12 @@ export function updateFilesState(patch = {}, options = {}) {
   }
   if (patch.lang !== undefined) {
     next.lang = normalizeLangSetting(patch.lang);
+  }
+  if (patch.sortBy !== undefined) {
+    next.sortBy = normalizeSortBy(patch.sortBy);
+  }
+  if (patch.sortOrder !== undefined) {
+    next.sortOrder = normalizeSortOrder(patch.sortOrder, next.sortBy || normalizeSortBy(existing.sortBy));
   }
   if (patch.lastRoot !== undefined) {
     next.lastRoot = typeof patch.lastRoot === 'string' ? patch.lastRoot.trim() : '';

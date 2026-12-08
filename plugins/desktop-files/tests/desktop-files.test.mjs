@@ -17,6 +17,7 @@ import {
   renameEntry,
   revealInFileManager,
   searchDirectory,
+  sortTreeItems,
   toLocalPath,
   trashEntry,
   validateEntryName,
@@ -119,6 +120,48 @@ describe('fs_ops 目录列举、隐藏文件过滤与递归搜索', () => {
 
     const hiddenOn = searchDirectory(root, 'env', { showHidden: true });
     assert.deepEqual(hiddenOn.items.map((x) => x.relPath), ['.env']);
+  });
+
+  it('支持文件名、创建时间与更新时间排序（升序/降序且目录始终优先）', () => {
+    const tOld = new Date('2025-01-01T00:00:00Z');
+    const tMid = new Date('2025-06-01T00:00:00Z');
+    const tNew = new Date('2026-01-01T00:00:00Z');
+    fs.writeFileSync(path.join(root, 'a_old.txt'), '1');
+    fs.writeFileSync(path.join(root, 'b_new.txt'), '2');
+    fs.utimesSync(path.join(root, 'a_old.txt'), tOld, tOld);
+    fs.utimesSync(path.join(root, 'README.md'), tMid, tMid);
+    fs.utimesSync(path.join(root, '项目 地图.md'), tMid, tMid);
+    fs.utimesSync(path.join(root, 'b_new.txt'), tNew, tNew);
+
+    const byModDesc = listDirectory(root, '', { showHidden: false, sortBy: 'modified', sortOrder: 'desc' });
+    const filesDesc = byModDesc.items.filter((x) => !x.isDirectory).map((x) => x.name);
+    assert.equal(filesDesc[0], 'b_new.txt');
+    assert.equal(filesDesc[filesDesc.length - 1], 'a_old.txt');
+    assert.ok(byModDesc.items[0].isDirectory, '目录应始终排在文件之前');
+    assert.ok(byModDesc.items.every((x) => typeof x.createdMs === 'number' && x.createdMs > 0));
+
+    const byModAsc = listDirectory(root, '', { showHidden: false, sortBy: 'modified', sortOrder: 'asc' });
+    const filesAsc = byModAsc.items.filter((x) => !x.isDirectory).map((x) => x.name);
+    assert.equal(filesAsc[0], 'a_old.txt');
+    assert.equal(filesAsc[filesAsc.length - 1], 'b_new.txt');
+
+    const byNameDesc = listDirectory(root, '', { showHidden: false, sortBy: 'name', sortOrder: 'desc' });
+    const dirsDesc = byNameDesc.items.filter((x) => x.isDirectory).map((x) => x.name);
+    assert.deepEqual(dirsDesc, ['src', 'node_modules', 'docs']);
+
+    const mockItems = [
+      { name: 'dir_old', isDirectory: true, createdMs: 100, mtimeMs: 300 },
+      { name: 'dir_new', isDirectory: true, createdMs: 200, mtimeMs: 100 },
+      { name: 'file_old.txt', isDirectory: false, createdMs: 50, mtimeMs: 900 },
+      { name: 'file_new.txt', isDirectory: false, createdMs: 500, mtimeMs: 10 },
+    ];
+    const createdDesc = sortTreeItems([...mockItems], { sortBy: 'created', sortOrder: 'desc' }).map((x) => x.name);
+    assert.deepEqual(createdDesc, ['dir_new', 'dir_old', 'file_new.txt', 'file_old.txt']);
+    const createdAsc = sortTreeItems([...mockItems], { sortBy: 'created', sortOrder: 'asc' }).map((x) => x.name);
+    assert.deepEqual(createdAsc, ['dir_old', 'dir_new', 'file_old.txt', 'file_new.txt']);
+
+    const searchByMod = searchDirectory(root, '.txt', { showHidden: false, sortBy: 'modified', sortOrder: 'desc' });
+    assert.deepEqual(searchByMod.items.map((x) => x.name), ['b_new.txt', 'a_old.txt']);
   });
 });
 
@@ -235,13 +278,17 @@ describe('config.mjs 状态持久化与共享语言继承', () => {
     const inherited = readFilesState({ statePath, contextConfigPath });
     assert.equal(inherited.lang, 'en');
     assert.equal(inherited.showHidden, false);
+    assert.equal(inherited.sortBy, 'name');
+    assert.equal(inherited.sortOrder, 'asc');
 
     const updated = updateFilesState(
-      { showHidden: true, lastRoot: '/tmp/demo', lang: 'zh' },
+      { showHidden: true, lastRoot: '/tmp/demo', lang: 'zh', sortBy: 'modified', sortOrder: 'desc' },
       { statePath, contextConfigPath }
     );
     assert.equal(updated.lang, 'zh');
     assert.equal(updated.showHidden, true);
+    assert.equal(updated.sortBy, 'modified');
+    assert.equal(updated.sortOrder, 'desc');
     assert.equal(updated.lastRoot, '/tmp/demo');
   });
 });

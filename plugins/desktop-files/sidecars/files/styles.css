@@ -333,6 +333,59 @@ body {
   flex-shrink: 0;
 }
 
+.sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sort-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 154px;
+  padding: 4px;
+  background: var(--menu-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(14px);
+  z-index: 60;
+}
+
+.sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sort-option:hover {
+  background: var(--surface-hover);
+}
+
+.sort-option.active {
+  background: var(--surface-active);
+  font-weight: 550;
+}
+
+.sort-dir-tag {
+  font-size: 11px;
+  color: var(--accent);
+  min-width: 14px;
+  text-align: right;
+}
+
 .icon-btn {
   width: 26px;
   height: 26px;
