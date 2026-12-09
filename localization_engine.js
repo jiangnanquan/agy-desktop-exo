@@ -3627,6 +3627,163 @@ function getDynamicProductUiTranslation(value, node = null) {
             if (actTrans) return "是否允许" + actTrans + "？";
         }
 
+        // Antigravity v2.39.0 新增动态文案（配额/Credits、话题路由、Computer Use、Snooze、团队智能体、折叠与轮次）
+        match = normalized.match(/^Available AI credits:\\s*([0-9.,]+)$/i);
+        if (match) return "可用 AI 额度: " + match[1];
+
+        match = normalized.match(/^You need at least\\s+([0-9.,]+)\\s+AI Credits to send messages\\.\\s+To continue using\\s+(.+?)\\s+now,\\s+purchase more AI Credits\\.$/i);
+        if (match) {
+            const target = /^this model$/i.test(match[2]) ? "此模型" : match[2];
+            return "您至少需要 " + match[1] + " AI 额度才能发送消息. 如需立即继续使用" + (target === "此模型" ? "此模型" : " " + target + " ") + "，请购买更多 AI 额度.";
+        }
+
+        match = normalized.match(/^You need more AI Credits to send messages\\.\\s+To continue using\\s+(.+?)\\s+now,\\s+purchase more AI Credits\\.$/i);
+        if (match && !/^this model$/i.test(match[1])) {
+            return "您需要更多 AI 额度才能发送消息. 如需立即继续使用 " + match[1] + "，请购买更多 AI 额度.";
+        }
+
+        match = normalized.match(/^Your quota for\\s+(.+?)\\s+has been reached\\.\\s+Switch to another available model to continue\\.$/i);
+        if (match && !/^this model$/i.test(match[1])) {
+            return "您此模型 (" + match[1] + ") 的配额已用尽. 请切换至其他可用模型以继续.";
+        }
+
+        match = normalized.match(/^Your quota for\\s+(.+?)\\s+will reset on\\s+(.+?)\\.\\s+Switch to another available model to continue\\.$/i);
+        if (match) {
+            const target = /^this model$/i.test(match[1]) ? "此模型" : match[1];
+            return (target === "此模型" ? "您此模型的配额" : "您 " + target + " 的配额") + "将于 " + match[2] + " 重置. 请切换至其他可用模型以继续.";
+        }
+
+        match = normalized.match(/^Your 5-hour usage limit has been reached\\.\\s+It will refresh on\\s+(.+?)\\.$/i);
+        if (match) return "您已达到 5 小时使用上限. 配额将于 " + match[1] + " 刷新.";
+
+        match = normalized.match(/^Model unavailable,\\s+retrying in\\s+(\\d+)s(?:\\s+\\(attempt\\s+(\\d+\\/\\d+)\\))?$/i);
+        if (match) {
+            return "模型暂不可用，" + match[1] + " 秒后重试" + (match[2] ? " (第 " + match[2] + " 次)" : "");
+        }
+
+        match = normalized.match(/^Model unavailable,\\s+retrying\\s+\\(attempt\\s+(\\d+\\/\\d+)\\)$/i);
+        if (match) return "模型暂不可用，正在重试 (第 " + match[1] + " 次)";
+
+        match = normalized.match(/^Zoom\\s+(\\d+)%,\\s+reset to fit$/i);
+        if (match) return "缩放 " + match[1] + "%，重置为适应窗口";
+
+        match = normalized.match(/^Turn\\s+(\\d+)$/i);
+        if (match && (!node || !isContentBodyContainer(node))) return "第 " + match[1] + " 轮";
+
+        match = normalized.match(/^Turns\\s+(\\d+)\\s*[–-]\\s*(\\d+)$/i);
+        if (match && (!node || !isContentBodyContainer(node))) return "第 " + match[1] + "–" + match[2] + " 轮";
+
+        match = normalized.match(/^Go to turn\\s+(\\d+)\\s+of\\s+(\\d+)$/i);
+        if (match) return "跳转到第 " + match[1] + " / " + match[2] + " 轮";
+
+        match = normalized.match(/^(Unfold|Fold)\\s+lines\\s+(\\d+)-(\\d+)$/i);
+        if (match) {
+            return (/^unfold$/i.test(match[1]) ? "展开" : "折叠") + "第 " + match[2] + "-" + match[3] + " 行";
+        }
+
+        match = normalized.match(/^(\\d+)\\s+earlier updates?$/i);
+        if (match && (!node || !isContentBodyContainer(node))) return match[1] + " 条较早更新";
+
+        match = normalized.match(/^(Collapse|Expand)\\s+(\\d+)\\s+(earlier updates?|status updates)$/i);
+        if (match) {
+            const act = /^collapse$/i.test(match[1]) ? "收起" : "展开";
+            const unit = /earlier/i.test(match[3]) ? "条较早更新" : "条状态更新";
+            return act + " " + match[2] + " " + unit;
+        }
+
+        match = normalized.match(/^(Show\\s+)?(\\d+)\\s+more linked artifacts?$/i);
+        if (match) return (match[1] ? "显示另外 " : "另外 ") + match[2] + " 个关联产物";
+
+        match = normalized.match(/^(\\d+)\\s+new (team )?agents? available$/i);
+        if (match) return match[1] + " 个新" + (match[2] ? "团队" : "") + "智能体可用";
+
+        match = normalized.match(/^(Added|Hidden)\\s+(\\d+)\\s+team agents?\\s+(to|from)\\s+sidebar$/i);
+        if (match) {
+            const act = /^added$/i.test(match[1]) ? "已向侧边栏添加 " : "已从侧边栏隐藏 ";
+            return act + match[2] + " 个团队智能体";
+        }
+
+        match = normalized.match(/^Show in Sidebar\\s*\\((\\d+\\/\\d+)\\)$/i);
+        if (match) return "在侧边栏中显示 (" + match[1] + ")";
+
+        match = normalized.match(/^Hide non-admin\\s*\\((\\d+)\\)$/i);
+        if (match) return "隐藏非管理员 (" + match[1] + ")";
+
+        match = normalized.match(/^Snoozed\\s+"(.+)"$/i);
+        if (match) return '已推迟 "' + match[1] + '"';
+
+        match = normalized.match(/^Resolved\\s+"(.+)"$/i);
+        if (match) return '已解决 "' + match[1] + '"';
+
+        match = normalized.match(/^Until Tomorrow,\\s+(.+?)(\\.?)$/i);
+        if (match) return "直到明天 " + match[1] + (match[2] || "");
+
+        match = normalized.match(/^Until\\s+(\\d{1,2}:\\d{2}\\s*(?:AM|PM)?|Mon\\s+\\d{1,2}:\\d{2}\\s*(?:AM|PM)?)(\\.?)$/i);
+        if (match && (!node || !isContentBodyContainer(node))) return "直到 " + match[1] + (match[2] || "");
+
+        match = normalized.match(/^(Showing latest\\s+)?(\\d+)\\s+computer steps?$/i);
+        if (match) return (match[1] ? "正在显示最近 " : "") + match[2] + " 个电脑操作步骤";
+
+        match = normalized.match(/^Open Settings (again )?for\\s+(.+)$/i);
+        if (match) return (match[1] ? "再次打开 " : "打开 ") + match[2] + " 的设置";
+
+        match = normalized.match(/^Relaunch\\s+(.+?)\\s+to apply Screen Recording\\.$/i);
+        if (match && !/^the app$/i.test(match[1])) {
+            return "重新启动 " + match[1] + " 以应用屏幕录制权限.";
+        }
+
+        match = normalized.match(/^Relaunch\\s+(.+?)\\s+for\\s+(.+)$/i);
+        if (match) {
+            const target = /^the app$/i.test(match[1]) ? "应用" : match[1];
+            return "为 " + match[2] + " 重新启动" + target;
+        }
+
+        match = normalized.match(/^(.+?)\\s+is minimized$/i);
+        if (match && match[1].length <= 80 && (!node || !isContentBodyContainer(node))) {
+            return match[1] + " 已最小化";
+        }
+
+        match = normalized.match(/^Changes take effect after relaunching\\s+(.+?)\\.$/i);
+        if (match) return "更改将在重新启动 " + match[1] + " 后生效.";
+
+        match = normalized.match(/^Failed to relaunch\\s+(.+?)\\.\\s+Please relaunch manually\\.$/i);
+        if (match) return "重新启动 " + match[1] + " 失败. 请手动重启.";
+
+        match = normalized.match(/^Saved Gemini API key ending in\\s+(.+)$/i);
+        if (match) return "已保存尾号为 " + match[1] + " 的 Gemini API 密钥";
+
+        match = normalized.match(/^No settings match\\s+(.+)$/i);
+        if (match) return "没有与 " + match[1] + " 匹配的设置";
+
+        match = normalized.match(/^No automations match\\s+[“"](.+?)[”"](\\.?)$/i);
+        if (match) return '没有与 "' + match[1] + '" 匹配的自动化任务' + (match[2] || "");
+
+        match = normalized.match(/^No plugins found for\\s+"(.+?)"(\\.?)$/i);
+        if (match) return '未找到与 "' + match[1] + '" 匹配的插件' + (match[2] || "");
+
+        match = normalized.match(/^Search for\\s+"(.+?)"\\s+in the Marketplace$/i);
+        if (match) return '在插件市场中搜索 "' + match[1] + '"';
+
+        match = normalized.match(/^Route here:\\s+(.+)$/i);
+        if (match) return "路由至此: " + match[1];
+
+        match = normalized.match(/^Could not send to\\s+(.+?)(?::\\s+(.+))?$/i);
+        if (match && !/^selected thread$/i.test(match[1])) {
+            return "无法发送至 " + match[1] + (match[2] ? ": " + match[2] : "");
+        }
+
+        match = normalized.match(/^Open thread(:?)\\s+(.+)$/i);
+        if (match) return "打开话题" + (match[1] || "") + " " + match[2];
+
+        match = normalized.match(/^Loading\\s+(\\d+)\\s+open threads?\\s+and recent activity\\.\\.\\.$/i);
+        if (match) return "正在加载 " + match[1] + " 个开放话题与近期动态...";
+
+        match = normalized.match(/^Ranking\\s+(\\d+)\\s+candidate threads?\\.\\.\\.$/i);
+        if (match) return "正在排序 " + match[1] + " 个候选话题...";
+
+        match = normalized.match(/^Reading recent messages in\\s+(\\d+)\\s+candidate threads?\\.\\.\\.$/i);
+        if (match) return "正在读取 " + match[1] + " 个候选话题的近期消息...";
+
         return null;
     }
 
@@ -7776,7 +7933,19 @@ function getDynamicProductUiTranslation(value, node = null) {
         "Unpin Project": "取消置顶项目",
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
-        "Pin Workspace": "置顶工作区"
+        "Pin Workspace": "置顶工作区",
+        "Snooze": "推迟提醒",
+        "Wake now": "立即唤醒",
+        "In 1 hour": "1 小时后",
+        "In 3 hours": "3 小时后",
+        "Tomorrow": "明天",
+        "Next week": "下周",
+        "Open Image in New Tab": "在新标签页中打开图片",
+        "Copy Image Address": "复制图片地址",
+        "Edit Shortcut": "编辑快捷键",
+        "Copy text": "复制文本",
+        "Copy message link": "复制消息链接",
+        "Quote in reply": "在回复中引用"
     };
 
     function translateContextMenuLabel(label, id) {
@@ -11523,6 +11692,10 @@ function cleanTrayJsContent(content) {
     const withoutLegacy = removeMarkedBlocks(content, LEGACY_TRAY_SIGNATURE_START, LEGACY_TRAY_SIGNATURE_END);
     return removeMarkedBlocks(withoutLegacy, TRAY_SIGNATURE_START, TRAY_SIGNATURE_END)
         .replace(
+            /\(count > 0 \? `\$\{count\} 个智能体运行中` : '无运行中的智能体'\);/g,
+            "((count > 0 ? `${count}` : 'No') + ' agent' + (count === 1 ? '' : 's') + ' running');"
+        )
+        .replace(
             "countItem.label = count > 0 ? `${count} 个智能体运行中` : '无运行中的智能体';",
             "countItem.label = count > 0 ? `${count} agent${count === 1 ? '' : 's'} running` : 'No agents running';"
         );
@@ -12729,9 +12902,11 @@ ${translationJs}
 
             trayPatched = trayPatched.replace(targetInsert, replacementInsert);
 
-            const countRegex = /countItem\.label\s*=\s*\([\s\S]*?' running';/g;
-            const replacementCount = "countItem.label = count > 0 ? `${count} 个智能体运行中` : '无运行中的智能体';";
-            trayPatched = trayPatched.replace(countRegex, replacementCount);
+            const countRegex = /((?:function\s+formatRunningAgentsLabel\s*\(\s*count\s*\)\s*\{\s*return\s+|countItem\.label\s*=\s*))[\s\S]*?' running'\)?;/g;
+            trayPatched = trayPatched.replace(
+                countRegex,
+                (_, prefix) => prefix + "(count > 0 ? `${count} 个智能体运行中` : '无运行中的智能体');"
+            );
 
             filePatches["dist/tray.js"] = trayPatched;
             console.log(`[修改] 任务栏菜单汉化注入成功！`);
@@ -12991,7 +13166,19 @@ ${translationJs}
         "Unpin Project": "取消置顶项目",
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
-        "Pin Workspace": "置顶工作区"
+        "Pin Workspace": "置顶工作区",
+        "Snooze": "推迟提醒",
+        "Wake now": "立即唤醒",
+        "In 1 hour": "1 小时后",
+        "In 3 hours": "3 小时后",
+        "Tomorrow": "明天",
+        "Next week": "下周",
+        "Open Image in New Tab": "在新标签页中打开图片",
+        "Copy Image Address": "复制图片地址",
+        "Edit Shortcut": "编辑快捷键",
+        "Copy text": "复制文本",
+        "Copy message link": "复制消息链接",
+        "Quote in reply": "在回复中引用"
     };
     function translateIpcContextMenuItems(menuItems) {
         if (!Array.isArray(menuItems)) return menuItems;
