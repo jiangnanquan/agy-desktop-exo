@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const child_process = require('child_process');
 const vm = require('vm');
+const themeExo = require(path.join(__dirname, 'modules', 'theme_exo.js'));
 
 if (process.platform === 'win32') {
     const defaultNodePaths = [
@@ -67,6 +68,8 @@ const UTILS_SUBFRAME_SIGNATURE_START = "'__ANTIGRAVITY_UTILS_SUBFRAME_LOCALIZATI
 const UTILS_SUBFRAME_SIGNATURE_END = "'__ANTIGRAVITY_UTILS_SUBFRAME_LOCALIZATION_END__';";
 const IPC_OFFICE_PREVIEW_SIGNATURE_START = "'__ANTIGRAVITY_IPC_OFFICE_PREVIEW_START__';";
 const IPC_OFFICE_PREVIEW_SIGNATURE_END = "'__ANTIGRAVITY_IPC_OFFICE_PREVIEW_END__';";
+const IPC_THEME_EXO_SIGNATURE_START = themeExo.IPC_THEME_EXO_SIGNATURE_START;
+const IPC_THEME_EXO_SIGNATURE_END = themeExo.IPC_THEME_EXO_SIGNATURE_END;
 const LEGACY_SIGNATURE_START = ['/', '* --- ANTIGRAVITY CHINESE LOCALIZATION START --- *', '/'].join('');
 const LEGACY_SIGNATURE_END = ['/', '* --- ANTIGRAVITY CHINESE LOCALIZATION END --- *', '/'].join('');
 const LEGACY_MENU_SIGNATURE_START = ['/', '/ =========================================='].join('');
@@ -8021,9 +8024,11 @@ ${SIGNATURE_END}`;
         "})();"
     ].join("\n");
 
+    const themeRendererSnippet = themeExo.buildThemeRendererSnippet(activeLang);
+
     const sigEndIdx = baseJs.lastIndexOf(SIGNATURE_END);
     if (sigEndIdx !== -1) {
-        return baseJs.substring(0, sigEndIdx) + officeRendererSnippet + "\n" + baseJs.substring(sigEndIdx);
+        return baseJs.substring(0, sigEndIdx) + officeRendererSnippet + "\n" + themeRendererSnippet + "\n" + baseJs.substring(sigEndIdx);
     }
     return baseJs;
 }
@@ -11726,9 +11731,10 @@ function cleanWslJsContent(content) {
 function cleanIpcHandlersJsContent(content) {
     const withoutMenu = removeMarkedBlocks(content, IPC_CONTEXT_MENU_SIGNATURE_START, IPC_CONTEXT_MENU_SIGNATURE_END);
     const withoutOffice = removeMarkedBlocks(withoutMenu, IPC_OFFICE_PREVIEW_SIGNATURE_START, IPC_OFFICE_PREVIEW_SIGNATURE_END);
+    const withoutTheme = removeMarkedBlocks(withoutOffice, IPC_THEME_EXO_SIGNATURE_START, IPC_THEME_EXO_SIGNATURE_END);
     const LEGACY_IPC_MEME_START = "'__ANTIGRAVITY_IPC_" + "MEME_START__';";
     const LEGACY_IPC_MEME_END = "'__ANTIGRAVITY_IPC_" + "MEME_END__';";
-    return removeMarkedBlocks(withoutOffice, LEGACY_IPC_MEME_START, LEGACY_IPC_MEME_END)
+    return removeMarkedBlocks(withoutTheme, LEGACY_IPC_MEME_START, LEGACY_IPC_MEME_END)
         .replace("electron_1.dialog.showErrorBox('无法打开文件夹', t.error);", "electron_1.dialog.showErrorBox('Cannot open folder', t.error);")
         .replace("message: '文件夹位于 Windows 文件系统中',", "message: 'Folder is on the Windows filesystem',")
         .replace("title: '打开工作区',", "title: 'Open workspace',")
@@ -13229,10 +13235,11 @@ ${translationJs}
                 "    }",
                 "    " + IPC_OFFICE_PREVIEW_SIGNATURE_END
             ].join("\n");
-            ipcCleaned = ipcCleaned.substring(0, regPos + regHeader.length) + officeIpcBlock + ipcCleaned.substring(regPos + regHeader.length);
+            const themeIpcBlock = "\n    " + themeExo.buildThemeIpcBlock();
+            ipcCleaned = ipcCleaned.substring(0, regPos + regHeader.length) + officeIpcBlock + themeIpcBlock + ipcCleaned.substring(regPos + regHeader.length);
             console.log(isEn
-                ? `[Patch] Office/EPUB preview IPC registered in ipcHandlers.js.`
-                : `[修改] Office 文档速览与默认应用打开 IPC 注入成功！`);
+                ? `[Patch] Office/EPUB preview & Extended Themes IPC registered in ipcHandlers.js.`
+                : `[修改] Office 文档速览与扩展主题配色 IPC 注入成功！`);
         } else {
             console.warn(`[警告] 未能在 ipcHandlers.js 中找到 registerIpcHandlers 函数的插入点。`);
         }
