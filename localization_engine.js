@@ -2283,6 +2283,16 @@ function generateJs(uiLang = UI_LANG) {
                 "协调者用于编写蜂群界面概览所需的内容，以便展示蜂群目标、工作分组与截图时间线. 请在向蜂群下达任务简报并添加首批工作节点前加载此技能.",
                 "协调者用于编写蜂群界面概览所需的内容，以便展示蜂群目标、工作分组与截图时间线."
             ]
+        },
+        {
+            source: 'document_deliverables',
+            display: "文档交付物",
+            descriptions: [
+                "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don't use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.",
+                "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf).",
+                "生成并验证电子表格(.xlsx)、文档(.docx)、演示文稿(.pptx)及 PDF(.pdf). 在创建、编辑或填充 .xlsx、.docx、.pptx 或 .pdf 文件时使用. 请勿用于纯 Markdown、源代码、JSON/CSV/YAML 数据文件或交互式 HTML 小组件.",
+                "生成并验证电子表格(.xlsx)、文档(.docx)、演示文稿(.pptx)及 PDF(.pdf)."
+            ]
         }
     ];
 
@@ -2996,6 +3006,23 @@ function getModelUnavailableRetryTranslation(value) {
         return res;
     }
 
+    function formatCompactDurationZh(rawRest) {
+        const rest = norm(rawRest);
+        if (/^<\\s*1\\s*m(?:in(?:ute)?)?$/i.test(rest) || /^less\\s+than\\s+(?:a|1)\\s+minute$/i.test(rest)) {
+            return "不足 1 分钟";
+        }
+        const durMatch = rest.match(/^(?:(\\d+)\\s*(?:d|days?))?\\s*,?\\s*(?:(\\d+)\\s*(?:h|hours?))?\\s*,?\\s*(?:(\\d+)\\s*(?:m|mins?|minutes?))?\\s*,?\\s*(?:(\\d+)\\s*(?:s|secs?|seconds?))?$/i);
+        if (durMatch && (durMatch[1] || durMatch[2] || durMatch[3] || durMatch[4])) {
+            const parts = [];
+            if (durMatch[1]) parts.push(durMatch[1] + " 天");
+            if (durMatch[2]) parts.push(durMatch[2] + " 小时");
+            if (durMatch[3]) parts.push(durMatch[3] + " 分钟");
+            if (durMatch[4]) parts.push(durMatch[4] + " 秒");
+            return parts.join(" ");
+        }
+        return rest;
+    }
+
 function getDynamicProductUiTranslation(value, node = null) {
         const normalized = norm(value);
         const sideOriginAttrTrans = translateSideQuestionOriginAttr(normalized, node);
@@ -3099,21 +3126,12 @@ function getDynamicProductUiTranslation(value, node = null) {
             const isWeekly = /^weekly$/i.test(match[1]);
             const limitLabel = isWeekly ? "每周配额限制" : "5 小时配额限制";
             const actionLabel = /^refreshes$/i.test(match[2]) ? "刷新" : "重置";
-            const rest = norm(match[3]);
+            const durZh = formatCompactDurationZh(match[3]);
             const suffixDot = match[4] ? "." : "";
-            if (/^<\\s*1\\s*m(?:in(?:ute)?)?$/i.test(rest) || /^less\\s+than\\s+(?:a|1)\\s+minute$/i.test(rest)) {
-                return limitLabel + "，不足 1 分钟后" + actionLabel + suffixDot;
+            if (durZh === "不足 1 分钟" || /^(?:\\d+\\s*(?:天|小时|分钟|秒)\\s*)+$/.test(durZh)) {
+                return limitLabel + "，" + durZh + "后" + actionLabel + suffixDot;
             }
-            const durMatch = rest.match(/^(?:(\\d+)\\s*(?:d|days?))?\\s*,?\\s*(?:(\\d+)\\s*(?:h|hours?))?\\s*,?\\s*(?:(\\d+)\\s*(?:m|mins?|minutes?))?\\s*,?\\s*(?:(\\d+)\\s*(?:s|secs?|seconds?))?$/i);
-            if (durMatch && (durMatch[1] || durMatch[2] || durMatch[3] || durMatch[4])) {
-                const parts = [];
-                if (durMatch[1]) parts.push(durMatch[1] + " 天");
-                if (durMatch[2]) parts.push(durMatch[2] + " 小时");
-                if (durMatch[3]) parts.push(durMatch[3] + " 分钟");
-                if (durMatch[4]) parts.push(durMatch[4] + " 秒");
-                return limitLabel + "，" + parts.join(" ") + "后" + actionLabel + suffixDot;
-            }
-            return limitLabel + "，" + rest + " 后" + actionLabel + suffixDot;
+            return limitLabel + "，" + durZh + " 后" + actionLabel + suffixDot;
         }
 
         if (!node || !isContentBodyContainer(node)) {
@@ -3786,6 +3804,104 @@ function getDynamicProductUiTranslation(value, node = null) {
 
         match = normalized.match(/^Reading recent messages in\\s+(\\d+)\\s+candidate threads?\\.\\.\\.$/i);
         if (match) return "正在读取 " + match[1] + " 个候选话题的近期消息...";
+
+        // Antigravity v2.40.0 新增动态文案（备用重置金库、模型选择器配额、工作区浏览器、消息队列/回退、组织策略）
+        match = normalized.match(/^Out of quota\\s*[·•]\\s*resets in\\s+(.+)$/i);
+        if (match) return "配额已用尽 · " + formatCompactDurationZh(match[1]) + "后重置";
+
+        match = normalized.match(/^Choose model for\\s+(.+)$/i);
+        if (match) return "为 " + match[1] + " 选择模型";
+
+        match = normalized.match(/^Models for\\s+(.+)$/i);
+        if (match) return "适用于 " + match[1] + " 的模型";
+
+        match = normalized.match(/^Thinking effort for\\s+(.+)$/i);
+        if (match) return match[1] + " 的思考强度";
+
+        match = normalized.match(/^Back to modes,\\s*choose model for\\s+(.+)$/i);
+        if (match) return "返回模式列表，为 " + match[1] + " 选择模型";
+
+        match = normalized.match(/^Change\\s+(.+?)\\s+model,\\s*currently\\s+(.+?)(?:\\.\\s+(.+))?$/i);
+        if (match) return "更改 " + match[1] + " 模型，当前为 " + match[2] + (match[3] ? ". " + match[3] : "");
+
+        match = normalized.match(/^Cancel sending message:\\s+(.+)$/i);
+        if (match) return "取消发送消息: " + match[1];
+
+        match = normalized.match(/^Moved queued message to position\\s+(\\d+)\\s+of\\s+(\\d+)$/i);
+        if (match) return "已将排队消息移至第 " + match[1] + " / " + match[2] + " 位";
+
+        match = normalized.match(/^Sort and filter conversations\\s*\\((\\d+)\\s+active\\)$/i);
+        if (match) return "排序和筛选会话 (已启用 " + match[1] + " 项)";
+
+        match = normalized.match(/^Where the agent runs,\\s*current:\\s*(.+)$/i);
+        if (match) {
+            const loc = /^this computer$/i.test(match[1].trim()) ? "此计算机" : match[1];
+            return "智能体运行位置，当前: " + loc;
+        }
+
+        match = normalized.match(/^Blocked or slow to embed\\.\\s*Open it in\\s+(.+?)\\s+instead\\.$/i);
+        if (match) {
+            const t = /^workspace$/i.test(match[1]) ? "工作区" : /^local chrome$/i.test(match[1]) ? "本地 Chrome" : match[1];
+            return "页面被拦截或加载过慢. 请改在 " + t + " 中打开.";
+        }
+
+        match = normalized.match(/^Pages load without iframe restrictions\\.\\s*Take control at any time to pause the agent,\\s*or open a\\s+(.+?)\\s+tab when a site needs your personal sign-in or security key\\.$/i);
+        if (match) {
+            const b = /^local chrome$/i.test(match[1]) ? "本地 Chrome" : match[1];
+            return "页面无需受限于 iframe 即可加载. 您可以随时接管控制权以暂停智能体，或在网站需要个人登录或安全密钥时打开 " + b + " 标签页.";
+        }
+
+        match = normalized.match(/^Use\\s+(\\d+)\\s+banked resets?\\?$/i);
+        if (match) return "使用 " + match[1] + " 次备用重置?";
+
+        match = normalized.match(/^(\\d+)\\s+banked resets?$/i);
+        if (match) return match[1] + " 次备用重置";
+
+        if (/^no banked resets$/i.test(normalized)) {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="banked-reset-confirm-description"]')) {
+                return "0 次备用重置";
+            }
+        }
+
+        if (/^available$/i.test(normalized)) {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="banked-resets-count"]')) {
+                return "次可用";
+            }
+        }
+
+        match = normalized.match(/^(\\d+)\\s+left$/i);
+        if (match) {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid^="banked-reset-row-"]')) {
+                return "剩余 " + match[1] + " 次";
+            }
+        }
+
+        match = normalized.match(/^(?:(.+?)\\s*[·•]\\s*)?Expires\\s+(.+?)\\s*\\((\\d+)d\\s*left\\)$/i);
+        if (match) {
+            const cov = match[1] ? match[1]
+                .replace(/\\bDaily\\b/g, "每日")
+                .replace(/\\bWeekly\\b/g, "每周")
+                .replace(/\\blimits\\b/gi, "配额") : "";
+            return (cov ? cov + " · " : "") + "有效期至 " + match[2] + " (剩余 " + match[3] + " 天)";
+        }
+
+        match = normalized.match(/^Redeemed\\s+(.+?)!\\s+(.+?)\\s+(?:is|are)\\s+back to 100%\\.$/i);
+        if (match) {
+            const title = /^gemini quota reset$/i.test(match[1]) ? "Gemini 配额重置" : match[1];
+            return "已兑换 " + title + "! " + match[2] + " 已恢复至 100%.";
+        }
+
+        match = normalized.match(/^(.+?)\\s+(\\d+)\\s+skills?\\s+(?:was|were)\\s+not uploaded\\.$/i);
+        if (match) {
+            const reason = /^Remote skill storage limit reached\\.?$/i.test(match[1]) ? "已达到远程技能存储上限." : match[1];
+            return reason + " 有 " + match[2] + " 个技能未上传.";
+        }
+
+        match = normalized.match(/^(\\d+)\\s+attachments?$/i);
+        if (match && (!node || !isContentBodyContainer(node))) return match[1] + " 个附件";
 
         return null;
     }
@@ -6579,6 +6695,25 @@ function getDynamicProductUiTranslation(value, node = null) {
             }
         }
 
+        const elForModal = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+        if (elForModal && elForModal.closest?.('[data-testid="banked-reset-confirm-description"]')) {
+            if (/^This will restore your$/i.test(currentText)) {
+                return "此操作将把您的 ";
+            }
+            const usingMatch = currentText.match(/^back to 100% using your\\s+(soonest-expiring banked reset|banked reset)$/i);
+            if (usingMatch) {
+                const resetDesc = /^soonest-expiring/i.test(usingMatch[1]) ? "最早过期的备用重置次数" : "的备用重置次数";
+                return " 恢复至 100%，消耗您" + resetDesc + " ";
+            }
+            const expMatch = currentText.match(/^(?:,\\s*expires\\s+(.+?))?\\)\\.\\s*You will have$/i);
+            if (expMatch) {
+                return (expMatch[1] ? "，有效期至 " + expMatch[1] : "") + "). 操作后您将剩余 ";
+            }
+            if (/^remaining afterwards\\.$/i.test(currentText)) {
+                return ".";
+            }
+        }
+
         if (/^(?:Daily|Weekly|Monthly)$/i.test(currentText)) {
             const parent = node.parentElement;
             const outer = (parent && parent.parentElement) || parent;
@@ -7937,6 +8072,14 @@ function getDynamicProductUiTranslation(value, node = null) {
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
         "Pin Workspace": "置顶工作区",
+        "Pin This Conversation": "置顶此会话",
+        "Unpin This Conversation": "取消置顶此会话",
+        "Fork Conversation": "Fork 会话",
+        "Fork in Current Folder": "在当前文件夹中 Fork",
+        "Fork in New Git Worktree": "在新的 Git 工作树中 Fork",
+        "Move to Project": "移动到项目",
+        "New Project...": "新建项目...",
+        "Remove from Project": "从项目中移除",
         "Snooze": "推迟提醒",
         "Wake now": "立即唤醒",
         "In 1 hour": "1 小时后",
@@ -7948,7 +8091,11 @@ function getDynamicProductUiTranslation(value, node = null) {
         "Edit Shortcut": "编辑快捷键",
         "Copy text": "复制文本",
         "Copy message link": "复制消息链接",
-        "Quote in reply": "在回复中引用"
+        "Quote in reply": "在回复中引用",
+        "Mute Tab": "静音标签页",
+        "Unmute Tab": "取消标签页静音",
+        "Mute tab": "静音标签页",
+        "Unmute tab": "取消标签页静音"
     };
 
     function translateContextMenuLabel(label, id) {
@@ -13173,6 +13320,14 @@ ${translationJs}
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
         "Pin Workspace": "置顶工作区",
+        "Pin This Conversation": "置顶此会话",
+        "Unpin This Conversation": "取消置顶此会话",
+        "Fork Conversation": "Fork 会话",
+        "Fork in Current Folder": "在当前文件夹中 Fork",
+        "Fork in New Git Worktree": "在新的 Git 工作树中 Fork",
+        "Move to Project": "移动到项目",
+        "New Project...": "新建项目...",
+        "Remove from Project": "从项目中移除",
         "Snooze": "推迟提醒",
         "Wake now": "立即唤醒",
         "In 1 hour": "1 小时后",
@@ -13184,7 +13339,11 @@ ${translationJs}
         "Edit Shortcut": "编辑快捷键",
         "Copy text": "复制文本",
         "Copy message link": "复制消息链接",
-        "Quote in reply": "在回复中引用"
+        "Quote in reply": "在回复中引用",
+        "Mute Tab": "静音标签页",
+        "Unmute Tab": "取消标签页静音",
+        "Mute tab": "静音标签页",
+        "Unmute tab": "取消标签页静音"
     };
     function translateIpcContextMenuItems(menuItems) {
         if (!Array.isArray(menuItems)) return menuItems;
