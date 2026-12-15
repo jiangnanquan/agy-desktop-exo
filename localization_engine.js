@@ -3903,6 +3903,73 @@ function getDynamicProductUiTranslation(value, node = null) {
         match = normalized.match(/^(\\d+)\\s+attachments?$/i);
         if (match && (!node || !isContentBodyContainer(node))) return match[1] + " 个附件";
 
+        // Antigravity v2.41.0 新增动态文案（套餐与配额刷新、Hooks、页面元素选取、Google Drive 上传限流、导入迁移、组织策略等）
+        match = normalized.match(/^You are now on\\s+(.+)$/i);
+        if (match) return "您现在使用的是 " + match[1];
+
+        match = normalized.match(/^Plugins environment:\\s*(.+?)\\s*\\(Offline\\)$/i);
+        if (match) return "插件环境: " + match[1] + " (离线)";
+
+        match = normalized.match(/^Plugins environment:\\s*(.+)$/i);
+        if (match) return "插件环境: " + match[1];
+
+        match = normalized.match(/^Plugins\\s*[·•]\\s*(.+)$/i);
+        if (match) return "插件 · " + match[1];
+
+        match = normalized.match(/^(.+?)\\s+blocked by organization policy$/i);
+        if (match) return match[1] + " 已被组织策略阻止";
+
+        match = normalized.match(/^File name "(.+?)" cannot contain path separators$/i);
+        if (match) return "文件名 \\"" + match[1] + "\\" 不能包含路径分隔符";
+
+        match = normalized.match(/^File name "(.+?)" is not allowed$/i);
+        if (match) return "文件名 \\"" + match[1] + "\\" 不被允许";
+
+        match = normalized.match(/^File name must be at most\\s+(\\d+)\\s+characters$/i);
+        if (match) return "文件名最多不超过 " + match[1] + " 个字符";
+
+        match = normalized.match(/^"(.+?)" exceeds the\\s+(.+?)\\s+file size limit$/i);
+        if (match) return "\\"" + match[1] + "\\" 超过 " + match[2] + " 文件大小上限";
+
+        match = normalized.match(/^"(.+?)" is corrupted or not a valid file$/i);
+        if (match) return "\\"" + match[1] + "\\" 已损坏或不是有效文件";
+
+        match = normalized.match(/^"(.+?)" must be a valid UTF-8 text file$/i);
+        if (match) return "\\"" + match[1] + "\\" 必须是有效的 UTF-8 文本文件";
+
+        match = normalized.match(/^Combined attachments can't exceed\\s+(.+?)\\s+per message\\.$/i);
+        if (match) return "每条消息的附件总大小不能超过 " + match[1] + ".";
+
+        match = normalized.match(/^This file exceeds the\\s+(.+?)\\s+upload limit\\.$/i);
+        if (match) return "此文件超过 " + match[1] + " 上传上限.";
+
+        match = normalized.match(/^The folder "(.+?)" exceeds the\\s+(.+?)\\s+upload limit\\.$/i);
+        if (match) return "文件夹 \\"" + match[1] + "\\" 超过 " + match[2] + " 上传上限.";
+
+        match = normalized.match(/^Unable to read "(.+?)"$/i);
+        if (match) return "无法读取 \\"" + match[1] + "\\"";
+
+        match = normalized.match(/^Couldn't open\\s+(.+)$/i);
+        if (match) return "无法打开 " + match[1];
+
+        match = normalized.match(/^(.+?)\\s+is no longer open$/i);
+        if (match) return match[1] + " 已关闭";
+
+        match = normalized.match(/^Task completed in\\s+(.+)$/i);
+        if (match) return "任务已在 " + match[1] + " 中完成";
+
+        match = normalized.match(/^This project was created for the\\s+(.+?)\\s+automation\\.$/i);
+        if (match) return "此项目是为 " + match[1] + " 自动化任务创建的.";
+
+        match = normalized.match(/^Take control of\\s+(.+)$/i);
+        if (match) return "接管 " + match[1] + " 的控制权";
+
+        match = normalized.match(/^Runs a command in\\s+(.+?),\\s*always on\\.$/i);
+        if (match) return "在 " + match[1] + " 中运行命令，始终开启.";
+
+        match = normalized.match(/^Up\\s+(\\d+\\s*[smhd](?:\\s+\\d+\\s*[smhd])?)$/i);
+        if (match) return "已运行 " + formatCompactDurationZh(match[1]);
+
         return null;
     }
 
