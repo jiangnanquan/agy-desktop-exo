@@ -6,9 +6,9 @@
 >
 > **Supported UI Languages**: **Official English (`--lang en`, 100% original UI)** & **Simplified Chinese (`--lang zh`)**
 >
-> **Suite & Localization Version**: `v2.41.0` (Compatible with **Antigravity Desktop `v2.41.0`**)
+> **Suite & Localization Version**: `v2.41.3` (Compatible with **Antigravity Desktop `v2.41.3`**)
 >
-> **Last Updated**: `2026-12-15`
+> **Last Updated**: `2026-12-18`
 >
 > **Runtime Requirements**: Node.js `v18+` (zero external `npm` dependencies for core ASAR engine); `python3` when enabling `Context Pro`
 
